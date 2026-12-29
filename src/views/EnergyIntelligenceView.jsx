@@ -13,6 +13,7 @@ import {
   Cpu,
   ShieldAlert,
 } from 'lucide-react';
+import { DonutChart, HorizontalBarList } from '../components/AnalyticsCharts';
 import {
   ENERGY_24H_PROFILE,
   ENERGY_7D_PROFILE,
@@ -24,8 +25,18 @@ import {
   AI_ENERGY_INSIGHTS,
 } from '../data/bmsData';
 
-export default function EnergyIntelligenceView({ vertical, liveTickOffset }) {
-  const [subTab, setSubTab] = useState('load');
+export default function EnergyIntelligenceView({
+  vertical,
+  liveTickOffset,
+  activeSubPage = 'load',
+  onChangeSubPage,
+}) {
+  const subTab = activeSubPage;
+  const setSubTab = (next) => {
+    if (onChangeSubPage) onChangeSubPage(next);
+  };
+  const [baselineWindow, setBaselineWindow] = useState('30d');
+  const [detectWindow, setDetectWindow] = useState('2h');
   const [timeframe, setTimeframe] = useState('24h');
   const [showBaseline, setShowBaseline] = useState(true);
   const [showSolar, setShowSolar] = useState(true);
@@ -159,7 +170,7 @@ export default function EnergyIntelligenceView({ vertical, liveTickOffset }) {
           <span className="status-badge online">● {vertical.siteName}</span>
         </div>
 
-        <div className="callout-banner" style={{ marginBottom: 18 }}>
+        <div className="callout-banner">
           <div>
             <div style={{ fontSize: 16, fontWeight: 700, color: '#ffffff' }}>
               Make energy visible and actionable.
@@ -188,38 +199,6 @@ export default function EnergyIntelligenceView({ vertical, liveTickOffset }) {
               </div>
             </div>
           </div>
-        </div>
-
-        {/* 4 Interactive Sub-Tabs */}
-        <div className="subtab-bar" role="tablist">
-          <button
-            type="button"
-            className={`subtab-btn ${subTab === 'load' ? 'active' : ''}`}
-            onClick={() => setSubTab('load')}
-          >
-            <BarChart3 size={15} /> Load &amp; AI Insights
-          </button>
-          <button
-            type="button"
-            className={`subtab-btn ${subTab === 'metering' ? 'active' : ''}`}
-            onClick={() => setSubTab('metering')}
-          >
-            <Cpu size={15} /> 3-Phase Sub-Metering ({ENERGY_METERS_DETAILED.length})
-          </button>
-          <button
-            type="button"
-            className={`subtab-btn ${subTab === 'tariff' ? 'active' : ''}`}
-            onClick={() => setSubTab('tariff')}
-          >
-            <IndianRupee size={15} /> Tariff &amp; Cost Centres
-          </button>
-          <button
-            type="button"
-            className={`subtab-btn ${subTab === 'renewables' ? 'active' : ''}`}
-            onClick={() => setSubTab('renewables')}
-          >
-            <Sun size={15} /> Solar, BESS &amp; DG
-          </button>
         </div>
       </section>
 
@@ -332,6 +311,118 @@ export default function EnergyIntelligenceView({ vertical, liveTickOffset }) {
           <div className="kpi-sub good">{vertical.kpis.solarKw} kW Solar • BESS 76% SoC</div>
         </div>
       </section>
+
+      {/* SUB-TAB: POWER METER ANOMALY DETECTION (NexRev-style Analytics) */}
+      {subTab === 'anomaly' && (
+        <>
+          <section className="threshold-bar">
+            <div>
+              <div className="section-eyebrow" style={{ marginBottom: 2 }}>POWER METER ANOMALY DETECTION</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                Baseline &amp; Detection Window Configuration
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Baseline:{' '}
+                <select
+                  className="threshold-input"
+                  style={{ width: 'auto' }}
+                  value={baselineWindow}
+                  onChange={(e) => setBaselineWindow(e.target.value)}
+                >
+                  <option value="30d">30 Days</option>
+                  <option value="14d">14 Days</option>
+                  <option value="7d">7 Days</option>
+                </select>
+              </label>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Window:{' '}
+                <select
+                  className="threshold-input"
+                  style={{ width: 'auto' }}
+                  value={detectWindow}
+                  onChange={(e) => setDetectWindow(e.target.value)}
+                >
+                  <option value="2h">2 Hours</option>
+                  <option value="4h">4 Hours</option>
+                  <option value="24h">24 Hours</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section className="kpi-grid">
+            <div className="kpi-card">
+              <div className="kpi-label">Total Anomalies</div>
+              <div className="kpi-value mono">13</div>
+              <div className="kpi-sub">1 meter flagged (MDB-03)</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Critical / High</div>
+              <div className="kpi-value mono" style={{ color: '#dc2626' }}>9</div>
+              <div className="kpi-sub">3 critical + 6 high</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Avg Anomaly Score</div>
+              <div className="kpi-value mono" style={{ color: 'var(--accent-strong)' }}>2.58</div>
+              <div className="kpi-sub">Max: 4.79 / 5.0</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Avg Power Deviation</div>
+              <div className="kpi-value mono" style={{ color: '#dc2626' }}>64.4%</div>
+              <div className="kpi-sub">From {baselineWindow} baseline</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Avg Voltage Deviation</div>
+              <div className="kpi-value mono" style={{ color: 'var(--accent-strong)' }}>0.23%</div>
+              <div className="kpi-sub">Within nominal band</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Top Source</div>
+              <div className="kpi-value" style={{ fontSize: 17 }}>Power Factor</div>
+              <div className="kpi-sub">7 occurrences</div>
+            </div>
+          </section>
+
+          <section className="analytics-3col">
+            <DonutChart
+              title="Severity Distribution"
+              subtitle={`Window: ${detectWindow} • Baseline: ${baselineWindow}`}
+              centerValue="13"
+              centerLabel="Events"
+              segments={[
+                { label: 'Critical', value: 3, color: '#ef4444' },
+                { label: 'High', value: 6, color: '#f97316' },
+                { label: 'Medium', value: 4, color: '#eab308' },
+              ]}
+            />
+            <DonutChart
+              title="Anomaly Source Distribution"
+              subtitle="Root electrical parameter breakdown"
+              centerValue="4"
+              centerLabel="Sources"
+              segments={[
+                { label: 'Power Factor', value: 7, color: '#3b82f6' },
+                { label: 'Power Demand', value: 3, color: '#f97316' },
+                { label: 'Current', value: 2, color: '#22c55e' },
+                { label: 'Voltage', value: 1, color: '#a855f7' },
+              ]}
+            />
+            <HorizontalBarList
+              title="Top Devices by Anomaly Score"
+              subtitle="Max Anomaly Score (0 – 5.0 scale)"
+              maxValue={5}
+              items={[
+                { label: 'MDB-03 • Lighting & Floor DBs', value: 4.79, displayValue: '4.79', color: '#f97316' },
+                { label: 'MDB-02 • HVAC Chiller Plant', value: 1.85, displayValue: '1.85', color: '#22c55e' },
+                { label: 'PMP-01 • Domestic & Chilled Pumps', value: 1.22, displayValue: '1.22', color: '#22c55e' },
+                { label: 'LFT-01 • Passenger Lifts', value: 0.94, displayValue: '0.94', color: '#22c55e' },
+              ]}
+            />
+          </section>
+        </>
+      )}
 
       {/* SUB-TAB 1: LOAD & AI INSIGHTS */}
       {subTab === 'load' && (

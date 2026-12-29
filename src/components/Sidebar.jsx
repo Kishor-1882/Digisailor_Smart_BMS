@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   Zap,
@@ -9,6 +9,8 @@ import {
   Network,
   TrendingUp,
   ClipboardCheck,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { SIDEBAR_GROUPS } from '../data/bmsData';
 
@@ -24,7 +26,21 @@ const ICON_MAP = {
   assessment: ClipboardCheck,
 };
 
-export default function Sidebar({ activeTab, onSelectTab, activeAlarmCount }) {
+export default function Sidebar({
+  activeTab,
+  activeSubPage,
+  onSelectTab,
+  activeAlarmCount,
+}) {
+  const [expanded, setExpanded] = useState({
+    energy: true,
+    hvac: true,
+  });
+
+  const toggleExpand = (id) => {
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -42,25 +58,70 @@ export default function Sidebar({ activeTab, onSelectTab, activeAlarmCount }) {
               {group.items.map((item) => {
                 const Icon = ICON_MAP[item.id] || LayoutDashboard;
                 const isActive = activeTab === item.id;
+                const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+                const isOpen = !!expanded[item.id];
                 const showAlarmBadge = item.id === 'overview' && activeAlarmCount > 0;
 
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`nav-item ${isActive ? 'active' : ''}`}
-                    onClick={() => onSelectTab(item.id)}
-                  >
-                    <span className="nav-item-left">
-                      <Icon size={16} />
-                      <span className="nav-item-label">{item.label}</span>
-                    </span>
-                    {showAlarmBadge ? (
-                      <span className="nav-badge alert">{activeAlarmCount}</span>
-                    ) : (
-                      <span className={`nav-badge ${item.badgeType}`}>{item.badge}</span>
+                  <div key={item.id}>
+                    <button
+                      type="button"
+                      className={`nav-item ${isActive ? 'active' : ''}`}
+                      onClick={() => {
+                        if (hasChildren) {
+                          if (!isActive) {
+                            onSelectTab(item.id, item.defaultSub);
+                            setExpanded((prev) => ({ ...prev, [item.id]: true }));
+                          } else {
+                            toggleExpand(item.id);
+                          }
+                        } else {
+                          onSelectTab(item.id);
+                        }
+                      }}
+                    >
+                      <span className="nav-item-left">
+                        <Icon size={16} />
+                        <span className="nav-item-label">{item.label}</span>
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        {showAlarmBadge ? (
+                          <span className="nav-badge alert">{activeAlarmCount}</span>
+                        ) : (
+                          <span className={`nav-badge ${item.badgeType}`}>{item.badge}</span>
+                        )}
+                        {hasChildren &&
+                          (isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />)}
+                      </span>
+                    </button>
+
+                    {hasChildren && isOpen && (
+                      <div className="nav-children">
+                        {item.children.map((sub) => {
+                          const isSubActive = isActive && activeSubPage === sub.id;
+                          return (
+                            <button
+                              key={sub.id}
+                              type="button"
+                              className={`nav-subitem ${isSubActive ? 'active' : ''}`}
+                              onClick={() => onSelectTab(item.id, sub.id)}
+                            >
+                              <span
+                                style={{
+                                  width: 5,
+                                  height: 5,
+                                  borderRadius: '50%',
+                                  background: isSubActive ? '#22c55e' : '#6c7f75',
+                                  flexShrink: 0,
+                                }}
+                              />
+                              <span>{sub.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>

@@ -15,6 +15,7 @@ import {
   CalendarClock,
   Activity,
 } from 'lucide-react';
+import { DonutChart, HorizontalBarList } from '../components/AnalyticsCharts';
 import {
   HVAC_CHILLERS,
   HVAC_AHUS,
@@ -35,9 +36,24 @@ const MODE_COLORS = {
   Setback: { bg: '#f3f4f6', color: '#6b7280' },
 };
 
-export default function HvacEnvironmentView({ vertical }) {
+export default function HvacEnvironmentView({
+  vertical,
+  activeSubPage = 'plant',
+  onChangeSubPage,
+}) {
   // Multi-page navigation state: 'plant' | 'plant-detail' | 'ahu' | 'ahu-detail' | 'iaq' | 'optimisation'
-  const [page, setPage] = useState('plant');
+  const [detailPage, setDetailPage] = useState(null);
+  const page = detailPage || activeSubPage;
+  const setPage = (next) => {
+    if (next === 'plant-detail' || next === 'ahu-detail') {
+      setDetailPage(next);
+    } else {
+      setDetailPage(null);
+      if (onChangeSubPage) onChangeSubPage(next);
+    }
+  };
+  const [minHumidity, setMinHumidity] = useState(30);
+  const [maxHumidity, setMaxHumidity] = useState(70);
   const [selectedChillerId, setSelectedChillerId] = useState('CH-01');
   const [selectedAhuId, setSelectedAhuId] = useState('AHU-01');
   const [trendIdx, setTrendIdx] = useState(4); // 12:00 default
@@ -132,9 +148,9 @@ export default function HvacEnvironmentView({ vertical }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header & Multi-Page Navigation */}
+      {/* Header */}
       <section className="section-card">
-        <div className="section-header" style={{ marginBottom: 14 }}>
+        <div className="section-header" style={{ marginBottom: 0 }}>
           <div>
             <div className="section-eyebrow">
               03 / HVAC &amp; ENVIRONMENT
@@ -150,37 +166,6 @@ export default function HvacEnvironmentView({ vertical }) {
             </p>
           </div>
           <span className="status-badge online">● {vertical.siteName}</span>
-        </div>
-
-        <div className="subtab-bar" role="tablist">
-          <button
-            type="button"
-            className={`subtab-btn ${basePage === 'plant' ? 'active' : ''}`}
-            onClick={() => setPage('plant')}
-          >
-            <Cpu size={15} /> 1. Chiller Plant &amp; Loops
-          </button>
-          <button
-            type="button"
-            className={`subtab-btn ${basePage === 'ahu' ? 'active' : ''}`}
-            onClick={() => setPage('ahu')}
-          >
-            <Wind size={15} /> 2. AHU &amp; Ductwork Console
-          </button>
-          <button
-            type="button"
-            className={`subtab-btn ${basePage === 'iaq' ? 'active' : ''}`}
-            onClick={() => setPage('iaq')}
-          >
-            <CalendarClock size={15} /> 3. IAQ &amp; Schedule Editor
-          </button>
-          <button
-            type="button"
-            className={`subtab-btn ${basePage === 'optimisation' ? 'active' : ''}`}
-            onClick={() => setPage('optimisation')}
-          >
-            <Sparkles size={15} /> 4. AI Simulator &amp; Audit Log
-          </button>
         </div>
       </section>
 
@@ -543,9 +528,117 @@ export default function HvacEnvironmentView({ vertical }) {
         </section>
       )}
 
-      {/* PAGE 3: IAQ & INTERACTIVE OCCUPANCY SCHEDULE EDITOR */}
+      {/* PAGE 3: IAQ, HUMIDITY ANALYSIS & INTERACTIVE OCCUPANCY SCHEDULE EDITOR */}
       {page === 'iaq' && (
         <>
+          <section className="threshold-bar">
+            <div>
+              <div className="section-eyebrow" style={{ marginBottom: 2 }}>HVAC HUMIDITY &amp; IAQ ANALYSIS</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                Acceptable Humidity Range Thresholds (Typical: 30–60% comfort, 40–60% cooling)
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Min Humidity (%):{' '}
+                <input
+                  type="number"
+                  className="threshold-input"
+                  value={minHumidity}
+                  min={10}
+                  max={60}
+                  onChange={(e) => setMinHumidity(Number(e.target.value) || 0)}
+                />
+              </label>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Max Humidity (%):{' '}
+                <input
+                  type="number"
+                  className="threshold-input"
+                  value={maxHumidity}
+                  min={40}
+                  max={90}
+                  onChange={(e) => setMaxHumidity(Number(e.target.value) || 100)}
+                />
+              </label>
+            </div>
+          </section>
+
+          <section className="analytics-3col">
+            <DonutChart
+              title="Humidity Rating Distribution"
+              subtitle="Fleet comfort score breakdown"
+              centerValue="87.8%"
+              centerLabel="Control Score"
+              segments={[
+                { label: 'Excellent', value: 4, color: '#22c55e' },
+                { label: 'Good', value: 2, color: '#3b82f6' },
+                { label: 'Critical', value: 0, color: '#ef4444' },
+              ]}
+            />
+            <DonutChart
+              title="Humidity Range Distribution"
+              subtitle={`Target band: ${minHumidity}% – ${maxHumidity}% RH`}
+              centerValue={`${IAQ_ZONES.filter((z) => z.rh >= minHumidity && z.rh <= maxHumidity).length}/${IAQ_ZONES.length}`}
+              centerLabel="In Range"
+              segments={[
+                {
+                  label: 'Within Range',
+                  value: IAQ_ZONES.filter((z) => z.rh >= minHumidity && z.rh <= maxHumidity).length,
+                  color: '#22c55e',
+                },
+                {
+                  label: 'Too Low',
+                  value: IAQ_ZONES.filter((z) => z.rh < minHumidity).length,
+                  color: '#3b82f6',
+                },
+                {
+                  label: 'Too High',
+                  value: IAQ_ZONES.filter((z) => z.rh > maxHumidity).length,
+                  color: '#ef4444',
+                },
+              ]}
+            />
+            <DonutChart
+              title="Humidity Stability Breakdown"
+              subtitle="Variance over last 7 days"
+              centerValue="6"
+              centerLabel="Zones"
+              segments={[
+                { label: 'Very Stable', value: 4, color: '#0ea5e9' },
+                { label: 'Moderate Variation', value: 1, color: '#16a34a' },
+                { label: 'High Variation', value: 1, color: '#f97316' },
+              ]}
+            />
+          </section>
+
+          <section className="analytics-2col">
+            <HorizontalBarList
+              title="Lowest Humidity Control Scores"
+              subtitle="Zones needing damper / dehumidification tuning"
+              maxValue={100}
+              unit="%"
+              items={[
+                { label: 'Parking & Basement B1', value: 78, color: '#f97316' },
+                { label: 'Conference Wing (Floor 5)', value: 84, color: '#eab308' },
+                { label: 'Main Lobby & Cafeteria', value: 88, color: '#22c55e' },
+                { label: 'Open Workspace (Floors 4–9)', value: 94, color: '#16a34a' },
+              ]}
+            />
+            <HorizontalBarList
+              title="Zone CO₂ Levels (ppm)"
+              subtitle="Fresh-air ventilation demand ranking"
+              maxValue={1200}
+              unit=" ppm"
+              items={[
+                { label: 'Conference Wing (Floor 5)', value: 940, color: '#f97316' },
+                { label: 'Main Lobby & Cafeteria', value: 680, color: '#22c55e' },
+                { label: 'Open Workspace (Floors 4–9)', value: 615, color: '#22c55e' },
+                { label: 'Executive Suites (Floors 10–12)', value: 490, color: '#16a34a' },
+              ]}
+            />
+          </section>
+
           <section className="section-card">
             <div className="section-header">
               <div>

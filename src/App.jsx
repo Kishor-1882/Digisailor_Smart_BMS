@@ -4,6 +4,12 @@ import TopBar from './components/TopBar';
 import CommandCentreView from './views/CommandCentreView';
 import EnergyIntelligenceView from './views/EnergyIntelligenceView';
 import HvacEnvironmentView from './views/HvacEnvironmentView';
+import WaterUtilitiesView from './views/WaterUtilitiesView';
+import AiDigitalTwinView from './views/AiDigitalTwinView';
+import LightingSafetyView from './views/LightingSafetyView';
+import RetrofitArchitectureView from './views/RetrofitArchitectureView';
+import BusinessValueView from './views/BusinessValueView';
+import AssessmentView from './views/AssessmentView';
 import {
   TARGET_VERTICALS,
   INITIAL_EVENTS,
@@ -12,6 +18,7 @@ import {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
+  const [activeSubPage, setActiveSubPage] = useState('load');
   const [verticalId, setVerticalId] = useState(TARGET_VERTICALS[0].id);
   const [events, setEvents] = useState(INITIAL_EVENTS);
   const [liveTickOffset, setLiveTickOffset] = useState(0);
@@ -54,11 +61,31 @@ export default function App() {
     (i) => i.id === activeTab
   );
 
+  const handleSelectTab = (tabId, subPageId) => {
+    setActiveTab(tabId);
+    if (subPageId) {
+      setActiveSubPage(subPageId);
+    } else if (tabId === 'energy') {
+      setActiveSubPage('load');
+    } else if (tabId === 'hvac') {
+      setActiveSubPage('plant');
+    } else if (tabId === 'water') {
+      setActiveSubPage('overview');
+    } else if (tabId === 'twin') {
+      setActiveSubPage('floorplan');
+    } else if (tabId === 'lighting') {
+      setActiveSubPage('zones');
+    } else if (tabId === 'architecture') {
+      setActiveSubPage('stack');
+    }
+  };
+
   return (
     <div className="app-shell">
       <Sidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        activeSubPage={activeSubPage}
+        onSelectTab={handleSelectTab}
         activeAlarmCount={activeAlarmCount}
       />
 
@@ -78,16 +105,49 @@ export default function App() {
               onSelectVertical={setVerticalId}
               events={events}
               onAcknowledgeEvent={handleAcknowledgeEvent}
-              onNavigateTab={setActiveTab}
+              onNavigateTab={handleSelectTab}
               liveTickOffset={liveTickOffset}
             />
           ) : activeTab === 'energy' ? (
             <EnergyIntelligenceView
               vertical={selectedVertical}
               liveTickOffset={liveTickOffset}
+              activeSubPage={activeSubPage}
+              onChangeSubPage={setActiveSubPage}
             />
           ) : activeTab === 'hvac' ? (
-            <HvacEnvironmentView vertical={selectedVertical} />
+            <HvacEnvironmentView
+              vertical={selectedVertical}
+              activeSubPage={activeSubPage}
+              onChangeSubPage={setActiveSubPage}
+            />
+          ) : activeTab === 'water' ? (
+            <WaterUtilitiesView
+              vertical={selectedVertical}
+              activeSubPage={activeSubPage}
+              onChangeSubPage={setActiveSubPage}
+            />
+          ) : activeTab === 'twin' ? (
+            <AiDigitalTwinView
+              vertical={selectedVertical}
+              activeSubPage={activeSubPage}
+            />
+          ) : activeTab === 'lighting' ? (
+            <LightingSafetyView
+              vertical={selectedVertical}
+              activeSubPage={activeSubPage}
+            />
+          ) : activeTab === 'architecture' ? (
+            <RetrofitArchitectureView
+              vertical={selectedVertical}
+              activeSubPage={activeSubPage}
+            />
+          ) : activeTab === 'roi' ? (
+            <BusinessValueView
+              onRequestAssessment={() => handleSelectTab('assessment')}
+            />
+          ) : activeTab === 'assessment' ? (
+            <AssessmentView vertical={selectedVertical} />
           ) : (
             <div className="coming-soon-card">
               <div className="section-eyebrow">NEXT SIDEBAR MODULE</div>

@@ -3,29 +3,105 @@ export const SIDEBAR_GROUPS = [
     group: 'Operations',
     items: [
       { id: 'overview', label: 'Command Centre', badge: 'Live', badgeType: 'live', ready: true },
-      { id: 'energy', label: 'Energy Intelligence', badge: 'Live', badgeType: 'live', ready: true },
-      { id: 'hvac', label: 'HVAC & Environment', badge: 'Live', badgeType: 'live', ready: true },
-      { id: 'water', label: 'Water & Utilities', badge: 'Step 4', badgeType: 'soon', ready: false },
+      {
+        id: 'energy',
+        label: 'Energy Intelligence',
+        badge: '5 pages',
+        badgeType: 'live',
+        ready: true,
+        defaultSub: 'load',
+        children: [
+          { id: 'load', label: 'Load & AI Insights' },
+          { id: 'anomaly', label: 'Anomaly Detection' },
+          { id: 'metering', label: '3-Phase Sub-Metering' },
+          { id: 'tariff', label: 'Tariff & Cost Centres' },
+          { id: 'renewables', label: 'Solar, BESS & DG' },
+        ],
+      },
+      {
+        id: 'hvac',
+        label: 'HVAC & Environment',
+        badge: '4 pages',
+        badgeType: 'live',
+        ready: true,
+        defaultSub: 'plant',
+        children: [
+          { id: 'plant', label: 'Chiller Plant & Loops' },
+          { id: 'ahu', label: 'AHU & Ductwork Console' },
+          { id: 'iaq', label: 'Humidity & IAQ Analysis' },
+          { id: 'optimisation', label: 'AI Simulator & Audit Log' },
+        ],
+      },
+      {
+        id: 'water',
+        label: 'Water & Utilities',
+        badge: '4 pages',
+        badgeType: 'live',
+        ready: true,
+        defaultSub: 'overview',
+        children: [
+          { id: 'overview', label: 'Water & Leak Watch' },
+          { id: 'air-steam', label: 'Compressed Air & Steam' },
+          { id: 'equipment', label: 'Pump & Motor Health' },
+          { id: 'workflows', label: 'Service & Asset/ESG 360' },
+        ],
+      },
     ],
   },
   {
     group: 'Intelligence',
     items: [
-      { id: 'twin', label: 'AI & Digital Twin', badge: 'Step 5', badgeType: 'soon', ready: false },
-      { id: 'lighting', label: 'Lighting, Space & Safety', badge: 'Step 6', badgeType: 'soon', ready: false },
+      {
+        id: 'twin',
+        label: 'AI & Digital Twin',
+        badge: '3 pages',
+        badgeType: 'live',
+        ready: true,
+        defaultSub: 'floorplan',
+        children: [
+          { id: 'floorplan', label: '2D / 3D Floor Plan Twin' },
+          { id: 'forecast', label: 'Anomaly & Demand Forecast' },
+          { id: 'assistant', label: 'Natural-Language Assistant' },
+        ],
+      },
+      {
+        id: 'lighting',
+        label: 'Lighting, Space & Safety',
+        badge: '3 pages',
+        badgeType: 'live',
+        ready: true,
+        defaultSub: 'zones',
+        children: [
+          { id: 'zones', label: 'Smart Lighting & Dimming' },
+          { id: 'space', label: 'Occupancy & Space' },
+          { id: 'safety', label: 'Fire & Security (Read-Only)' },
+        ],
+      },
     ],
   },
   {
     group: 'Platform',
     items: [
-      { id: 'architecture', label: 'Retrofit & Architecture', badge: 'Step 7', badgeType: 'soon', ready: false },
+      {
+        id: 'architecture',
+        label: 'Retrofit & Architecture',
+        badge: '3 pages',
+        badgeType: 'live',
+        ready: true,
+        defaultSub: 'stack',
+        children: [
+          { id: 'stack', label: '4-Layer Retrofit Stack' },
+          { id: 'deployment', label: 'On-Prem / Cloud & Validation' },
+          { id: 'security', label: 'Security, RBAC & Audit' },
+        ],
+      },
     ],
   },
   {
     group: 'Business Case',
     items: [
-      { id: 'roi', label: 'Business Value & ROI', badge: 'Step 8', badgeType: 'soon', ready: false },
-      { id: 'assessment', label: 'Request Assessment', badge: 'Step 9', badgeType: 'soon', ready: false },
+      { id: 'roi', label: 'Business Value & ROI', badge: 'Live', badgeType: 'live', ready: true },
+      { id: 'assessment', label: 'Request Assessment', badge: 'Live', badgeType: 'live', ready: true },
     ],
   },
 ];
@@ -589,3 +665,223 @@ export const HVAC_WEEKLY_SCHEDULE = [
 ];
 
 export const SCHEDULE_TIME_LABELS = ['06:00', '08:00', '10:00', '13:00', '17:00', '20:00', '22:00'];
+
+
+export const WATER_TANKS = [
+  { id: 'TANK-01', name: 'Overhead Domestic Tank', levelPct: 78, volumeKl: '156 / 200 kL', status: 'Normal' },
+  { id: 'TANK-02', name: 'Underground Raw Sump', levelPct: 64, volumeKl: '320 / 500 kL', status: 'Normal' },
+  { id: 'TANK-03', name: 'STP Treated Greywater', levelPct: 85, volumeKl: '85 / 100 kL', status: 'Recycling' },
+  { id: 'TANK-04', name: 'Fire Reserve Tank (Authoritative)', levelPct: 98, volumeKl: '196 / 200 kL', status: 'Read-Only' },
+];
+
+export const WATER_24H_FLOW = [
+  { hour: '00:00', flow: 4.2, baseline: 2.0 },
+  { hour: '02:00', flow: 11.8, baseline: 1.8 },
+  { hour: '04:00', flow: 12.1, baseline: 2.0 },
+  { hour: '06:00', flow: 28.5, baseline: 26.0 },
+  { hour: '09:00', flow: 54.0, baseline: 52.0 },
+  { hour: '12:00', flow: 62.4, baseline: 60.0 },
+  { hour: '15:00', flow: 48.0, baseline: 47.0 },
+  { hour: '18:00', flow: 39.2, baseline: 38.0 },
+  { hour: '21:00', flow: 18.4, baseline: 16.0 },
+];
+
+export const AIR_STEAM_METERS = [
+  { id: 'AIR-01', name: 'Main Compressed Air Header', pressure: '7.1 bar', flow: '412 CFM', temp: '28.4 °C', protocol: 'OPC UA', status: 'Online' },
+  { id: 'AIR-02', name: 'Shop Floor Pneumatic Loop B', pressure: '6.4 bar', flow: '188 CFM', temp: '29.1 °C', protocol: 'Modbus TCP', status: 'Leak Watch' },
+  { id: 'STM-01', name: 'Boiler Steam Header 01', pressure: '115 psi', flow: '1,420 kg/hr', temp: '174.0 °C', protocol: 'OPC UA', status: 'Online' },
+  { id: 'GAS-01', name: 'Natural Gas / PNG Incomer', pressure: '1.8 bar', flow: '64 Nm³/hr', temp: '26.0 °C', protocol: 'Modbus RTU', status: 'Online' },
+];
+
+export const UTILITY_EQUIPMENT = [
+  { id: 'PMP-D1', name: 'Hydro-Pneumatic Booster Pump 01', hours: 3420, vibration: '1.4 mm/s', bearingTemp: '46 °C', health: 94, status: 'Running' },
+  { id: 'PMP-D2', name: 'Hydro-Pneumatic Booster Pump 02', hours: 3390, vibration: '1.6 mm/s', bearingTemp: '48 °C', health: 92, status: 'Standby' },
+  { id: 'PMP-S1', name: 'STP Transfer & Filter Pump', hours: 5180, vibration: '4.2 mm/s', bearingTemp: '63 °C', health: 71, status: 'Inspect' },
+  { id: 'CMP-01', name: 'Screw Air Compressor 01 (75 kW)', hours: 6240, vibration: '2.1 mm/s', bearingTemp: '54 °C', health: 88, status: 'Running' },
+  { id: 'BLR-01', name: 'Steam Boiler Feedwater Pump', hours: 2890, vibration: '1.8 mm/s', bearingTemp: '51 °C', health: 91, status: 'Running' },
+];
+
+export const INITIAL_SERVICE_TICKETS = [
+  {
+    id: 'WO-4091',
+    asset: 'PMP-S1 • STP Transfer Pump',
+    issue: 'Elevated vibration (4.2 mm/s) & bearing temp 63 °C',
+    target: 'Asset 360',
+    priority: 'High',
+    status: 'Dispatched',
+  },
+  {
+    id: 'WO-4092',
+    asset: 'Restroom Wing B / Riser 02',
+    issue: 'Suspected night-flow leak (12.1 L/min between 02:00–04:00)',
+    target: 'Asset 360',
+    priority: 'Medium',
+    status: 'Open',
+  },
+];
+
+
+export const TWIN_FLOOR_PINS = [
+  {
+    id: 'pin-ch02',
+    floor: 'Roof & Plant',
+    x: 190,
+    y: 120,
+    label: 'CH-02 Chiller',
+    system: 'HVAC Plant',
+    status: 'Warning',
+    metrics: 'Load 86% • Condenser Approach 4.1 °C • 156 kW',
+    note: 'Approach temp approaching upper limit; tube inspection recommended.',
+  },
+  {
+    id: 'pin-sol01',
+    floor: 'Roof & Plant',
+    x: 520,
+    y: 105,
+    label: 'SOL-01 Solar Array',
+    system: 'Renewable Energy',
+    status: 'Normal',
+    metrics: '154 kW Live • 1,180 kWh Today • 97.4% Eff.',
+    note: 'Synchronised with BESS-01 for midday peak shaving.',
+  },
+  {
+    id: 'pin-mdb03',
+    floor: 'Floor 5 • Operations',
+    x: 240,
+    y: 185,
+    label: 'MDB-03 Floor DB',
+    system: 'Energy Metering',
+    status: 'Anomaly',
+    metrics: '118 kW Live • 34.2 kW Night Baseload (+14.2 kW)',
+    note: 'Off-hours baseload anomaly flagged by AI; verify schedule interlock.',
+  },
+  {
+    id: 'pin-ahu05',
+    floor: 'Floor 5 • Operations',
+    x: 470,
+    y: 145,
+    label: 'AHU-05 Conf Wing',
+    system: 'HVAC & IAQ',
+    status: 'Warning',
+    metrics: 'CO₂ 940 ppm • Temp 24.2 °C • Occupancy 88%',
+    note: 'Fresh-air damper boost recommended (40% → 65%) within safe limits.',
+  },
+  {
+    id: 'pin-pmps1',
+    floor: 'Floor 5 • Operations',
+    x: 610,
+    y: 230,
+    label: 'PMP-S1 Riser Sensor',
+    system: 'Water & Utilities',
+    status: 'Normal',
+    metrics: 'Flow 42.5 L/min • Pressure 4.6 bar • Tank 78%',
+    note: 'Operating within normal daytime pressure band.',
+  },
+];
+
+export const AI_FORECAST_7D = [
+  { day: 'Mon', actual: 8420, forecast: 8480, optimised: 7700 },
+  { day: 'Tue', actual: 8690, forecast: 8610, optimised: 7820 },
+  { day: 'Wed', actual: 8150, forecast: 8290, optimised: 7540 },
+  { day: 'Thu', actual: null, forecast: 8540, optimised: 7690 },
+  { day: 'Fri', actual: null, forecast: 8410, optimised: 7580 },
+  { day: 'Sat', actual: null, forecast: 5380, optimised: 4890 },
+  { day: 'Sun', actual: null, forecast: 4120, optimised: 3790 },
+];
+
+export const ASSISTANT_PRESETS = [
+  {
+    q: 'Why is MDB-03 flagged overnight?',
+    a: 'MDB-03 (Lighting & Floor DBs) drew 34.2 kW between 23:00–05:00 compared to its 20.0 kW configured baseline (+14.2 kW). Approved SOP-EN-04 recommends verifying the Floor 5–9 occupancy-led lighting and AHU schedule interlock.',
+  },
+  {
+    q: 'Show Chiller-02 condenser approach SOP',
+    a: 'CH-02 currently reports a 4.1 °C condenser approach (design threshold < 3.5 °C). Per Approved SOP-HV-12: (1) Inspect condenser water strainer ΔP, (2) Schedule tube brushing during off-peak window, (3) Do not bypass commissioned high-pressure interlocks.',
+  },
+  {
+    q: 'How can we reduce Conference Wing CO₂?',
+    a: 'Conference Wing (Floor 5) is at 940 ppm CO₂ with 88% occupancy. AI recommends increasing AHU-05 fresh-air damper from 40% to 65% within safe engineering limits, reducing CO₂ below 650 ppm.',
+  },
+  {
+    q: 'What is today’s solar & BESS offset?',
+    a: 'Rooftop Solar (SOL-01) is generating 154 kW (24% of current facility demand) with BESS-01 at 76% SoC discharging 42 kW for peak tariff shaving.',
+  },
+];
+
+
+export const LIGHTING_ZONES = [
+  { id: 'LTG-01', zone: 'Main Lobby & Atrium', protocol: 'KNX / DALI', mode: 'Daylight Harvest', dimPct: 65, kw: 14.2, on: true },
+  { id: 'LTG-02', zone: 'Operations Floors 4–6', protocol: 'KNX / DALI', mode: 'Occupancy-Led', dimPct: 85, kw: 38.6, on: true },
+  { id: 'LTG-03', zone: 'Engineering Floors 7–9', protocol: 'KNX / DALI', mode: 'Occupancy-Led', dimPct: 80, kw: 32.4, on: true },
+  { id: 'LTG-04', zone: 'Conference Wing (Floor 5)', protocol: 'DALI-2', mode: 'Occupancy-Led', dimPct: 90, kw: 11.8, on: true },
+  { id: 'LTG-05', zone: 'Basement Parking B1–B2', protocol: 'Modbus / PIR', mode: 'Motion Step-Dim', dimPct: 40, kw: 12.5, on: true },
+  { id: 'LTG-06', zone: 'Perimeter & Facade', protocol: 'KNX', mode: 'Astronomical Clock', dimPct: 0, kw: 0.0, on: false },
+];
+
+export const SPACE_UTILISATION = [
+  { floor: 'Floor 5 • Conference & Collaboration', desksUsed: '42 / 48', roomsUsed: '7 / 8', utilPct: 88, trend: '+12% vs avg' },
+  { floor: 'Floor 4–6 • Operations Wing', desksUsed: '218 / 280', roomsUsed: '9 / 12', utilPct: 78, trend: 'Peak 11:00–16:00' },
+  { floor: 'Floor 7–9 • Engineering Wing', desksUsed: '184 / 260', roomsUsed: '6 / 10', utilPct: 71, trend: 'Hybrid Tue–Thu' },
+  { floor: 'Floor 10–12 • Executive Suites', desksUsed: '38 / 80', roomsUsed: '3 / 8', utilPct: 48, trend: 'Economy HVAC candidate' },
+];
+
+export const FIRE_SECURITY_EVENTS = [
+  { time: '14:30', system: 'Fire Alarm Panel (FACP)', event: 'All 24 detection loops normal; smoke damper interlocks armed', level: 'Normal' },
+  { time: '13:45', system: 'Fire Sprinkler & Jockey', event: 'Header pressure steady at 7.8 bar (Authoritative panel)', level: 'Normal' },
+  { time: '12:15', system: 'Access Control Interface', event: 'Approved badge-count sync updated occupancy baseline (642 on-site)', level: 'Info' },
+  { time: '09:00', system: 'CCTV / Perimeter NVR', event: 'Gateway heartbeat verified via segmented OT VLAN', level: 'Normal' },
+];
+
+
+export const ARCHITECTURE_LAYERS = [
+  {
+    id: 'layer-4',
+    title: '4. Facility Dashboards & Enterprise Systems',
+    summary: 'Command centre • mobile alerts • Asset 360 • ESG 360 • ERP APIs',
+    details: [
+      'Unified multi-site Command Centre & role-based mobile alerting',
+      'Asset 360 bi-directional maintenance work orders & equipment histories',
+      'ESG 360 automated energy, water & carbon disclosure feeds',
+      'REST / Webhook ERP APIs for cost-centre & utility billing sync',
+    ],
+  },
+  {
+    id: 'layer-3',
+    title: '3. Digisailor Smart BMS Platform',
+    summary: 'Device registry • time-series data • alarms • AI analytics • workflows',
+    details: [
+      'Central Device Registry mapping physical assets to logical building zones',
+      'High-frequency time-series telemetry store with baseline & tariff overlays',
+      'Rule-based + AI anomaly detection & alarm escalation workflows',
+      'Engineering-gated optimisation recommendations (never overrides life-safety)',
+    ],
+  },
+  {
+    id: 'layer-2',
+    title: '2. Connectivity & Edge Integration',
+    summary: 'BACnet / Modbus / KNX / OPC UA / MQTT via supported interfaces',
+    details: [
+      'BACnet/IP & MS/TP for Chillers, AHUs, VAVs and existing BMS controllers',
+      'Modbus TCP/RTU for HT/LT power meters, solar inverters, BESS and DG sets',
+      'KNX / DALI for smart lighting panels & room controllers',
+      'OPC UA & MQTT for industrial utility meters (compressed air, steam, IAQ)',
+    ],
+  },
+  {
+    id: 'layer-1',
+    title: '1. Existing Equipment & Sensors',
+    summary: 'HVAC • meters • pumps • lighting • occupancy • existing BMS',
+    details: [
+      'Keep existing installed chillers, AHUs, pumps, meters and controllers',
+      'Add retrofit IoT sensors only where telemetry gaps exist',
+      'Existing life-safety & fire panels remain independent and authoritative',
+    ],
+  },
+];
+
+export const RBAC_ROLES = [
+  { role: 'Chief Engineer', telemetry: 'Full Read', setpoints: 'Approve within Safe Limits', admin: 'Site Config', mfa: 'Enforced' },
+  { role: 'Facility Operator', telemetry: 'Full Read', setpoints: 'Request / Ack Alarms', admin: 'None', mfa: 'Enforced' },
+  { role: 'ESG / Finance Auditor', telemetry: 'Energy & Water Read', setpoints: 'Read-Only', admin: 'Export Reports', mfa: 'Enforced' },
+  { role: 'Edge Gateway Service', telemetry: 'TLS 1.3 Write', setpoints: 'Interlock-Gated', admin: 'Cert-Pinned', mfa: 'mTLS' },
+];
