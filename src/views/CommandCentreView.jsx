@@ -19,6 +19,12 @@ import {
   PRODUCT_CAPABILITIES,
   TARGET_VERTICALS,
   SUBSYSTEM_GATEWAYS,
+  ENERGY_METERS_DETAILED,
+  HVAC_CHILLERS,
+  HVAC_AHUS,
+  AIR_STEAM_METERS,
+  UTILITY_EQUIPMENT,
+  LIGHTING_ZONES,
 } from '../data/bmsData';
 
 const CAP_ICONS = {
@@ -48,6 +54,18 @@ export default function CommandCentreView({
   const k = vertical.kpis;
   const livePower = Math.max(0, Math.round(k.powerKw + liveTickOffset));
   const unackCount = events.filter((e) => !e.acknowledged).length;
+
+  const allDevices = [
+    ...ENERGY_METERS_DETAILED.map((d) => d.status !== 'Standby'),
+    ...HVAC_CHILLERS.map((d) => d.status !== 'Standby'),
+    ...HVAC_AHUS.map(() => true),
+    ...AIR_STEAM_METERS.map(() => true),
+    ...UTILITY_EQUIPMENT.map((d) => d.status !== 'Standby'),
+    ...LIGHTING_ZONES.map((d) => d.on),
+  ];
+  const totalDevices = allDevices.length;
+  const activeDevices = allDevices.filter(Boolean).length;
+  const inactiveDevices = totalDevices - activeDevices;
 
   const filteredEvents = events.filter((e) => {
     if (eventFilter === 'all') return true;
@@ -109,6 +127,42 @@ export default function CommandCentreView({
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Device Fleet Summary Cards (Total / Active / Inactive) */}
+      <section className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }} aria-label="Device Fleet Counts">
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-label">Total Devices</span>
+            <span className="kpi-icon"><Cpu size={16} /></span>
+          </div>
+          <div className="kpi-value mono">{totalDevices}</div>
+          <div className="kpi-sub">Meters, chillers, AHUs, pumps &amp; lighting zones</div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-label">Active Devices</span>
+            <span className="kpi-icon"><CheckCircle2 size={16} /></span>
+          </div>
+          <div className="kpi-value mono" style={{ color: 'var(--accent-strong)' }}>
+            {activeDevices}
+          </div>
+          <div className="kpi-sub good">
+            {Math.round((activeDevices / totalDevices) * 100)}% online &amp; reporting
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-label">Inactive / Standby Devices</span>
+            <span className="kpi-icon alert"><BellRing size={16} /></span>
+          </div>
+          <div className="kpi-value mono" style={{ color: '#b45309' }}>
+            {inactiveDevices}
+          </div>
+          <div className="kpi-sub">Standby chillers, backup DG, off-schedule zones</div>
         </div>
       </section>
 
@@ -174,31 +228,6 @@ export default function CommandCentreView({
           <div className={`kpi-sub ${unackCount > 0 ? 'warn' : 'good'}`}>
             {unackCount > 0 ? 'Requires operator review' : 'All alerts acknowledged'}
           </div>
-        </div>
-      </section>
-
-      {/* Target Verticals Selector */}
-      <section className="section-card">
-        <div className="section-header" style={{ marginBottom: '12px' }}>
-          <div>
-            <div className="section-eyebrow">DESIGNED FOR EVERY FACILITY TYPE</div>
-            <h2 className="section-title">Select a Target Vertical to Preview Telemetry</h2>
-          </div>
-          <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-            Module availability depends on deployment scope.
-          </span>
-        </div>
-        <div className="verticals-strip">
-          {TARGET_VERTICALS.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              className={`vertical-pill ${v.id === vertical.id ? 'active' : ''}`}
-              onClick={() => onSelectVertical(v.id)}
-            >
-              {v.label}
-            </button>
-          ))}
         </div>
       </section>
 

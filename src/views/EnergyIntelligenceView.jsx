@@ -39,6 +39,7 @@ export default function EnergyIntelligenceView({
   };
   const [baselineWindow, setBaselineWindow] = useState('30d');
   const [detectWindow, setDetectWindow] = useState('2h');
+  const [unitPrice, setUnitPrice] = useState(8);
   const [timeframe, setTimeframe] = useState('24h');
   const [showBaseline, setShowBaseline] = useState(true);
   const [showSolar, setShowSolar] = useState(true);
@@ -55,6 +56,7 @@ export default function EnergyIntelligenceView({
 
   const scaleFactor = vertical.kpis.powerKw / 642;
   const solarScale = vertical.kpis.solarKw / 154;
+  const priceScale = unitPrice / 8;
 
   // Pick timeframe dataset
   const rawSeries =
@@ -310,11 +312,13 @@ export default function EnergyIntelligenceView({
 
         <div className="kpi-card">
           <div className="kpi-top">
-            <span className="kpi-label">Blended Tariff Rate</span>
+            <span className="kpi-label">Price per 1 kWh</span>
             <span className="kpi-icon"><IndianRupee size={16} /></span>
           </div>
-          <div className="kpi-value mono">₹8.15 / kWh</div>
-          <div className="kpi-sub">Peak ₹10.40 • Off-Peak ₹6.20</div>
+          <div className="kpi-value mono">₹{Number(unitPrice).toFixed(2)} / kWh</div>
+          <div className="kpi-sub">
+            Peak ₹{(10.4 * priceScale).toFixed(2)} • Off-Peak ₹{(6.2 * priceScale).toFixed(2)}
+          </div>
         </div>
 
         <div className="kpi-card">
@@ -904,7 +908,43 @@ export default function EnergyIntelligenceView({
 
       {/* SUB-TAB 3: TARIFF & COST CENTRES */}
       {subTab === 'tariff' && (
-        <section className="ops-grid">
+        <>
+          <section className="threshold-bar">
+            <div>
+              <div className="section-eyebrow" style={{ marginBottom: 2 }}>UTILITY TARIFF SETTING</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                Set Price for 1 kWh (Updates department &amp; ToD cost calculations live)
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                1 kWh Price (₹):{' '}
+                <input
+                  type="number"
+                  step="0.5"
+                  min="1"
+                  max="50"
+                  className="threshold-input"
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(Math.max(1, Number(e.target.value) || 1))}
+                />
+              </label>
+              <div className="filter-tabs">
+                {[6, 8, 10, 12].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className={`filter-tab ${unitPrice === preset ? 'active' : ''}`}
+                    onClick={() => setUnitPrice(preset)}
+                  >
+                    ₹{preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="ops-grid">
           <div className="section-card">
             <div className="section-header">
               <div>
@@ -919,7 +959,9 @@ export default function EnergyIntelligenceView({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {COST_CENTRES.map((cc) => {
                 const scaledKwh = Math.round(cc.kwh * scaleFactor);
-                const totalInr = Math.round((cc.peakCost + cc.offPeakCost) * scaleFactor);
+                const peakInr = Math.round(cc.peakCost * scaleFactor * priceScale);
+                const offPeakInr = Math.round(cc.offPeakCost * scaleFactor * priceScale);
+                const totalInr = peakInr + offPeakInr;
                 return (
                   <div key={cc.name} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
@@ -934,8 +976,7 @@ export default function EnergyIntelligenceView({
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)' }}>
                       <span>{cc.share}% of total facility consumption</span>
                       <span>
-                        Peak: ₹{Math.round(cc.peakCost * scaleFactor).toLocaleString()} • Off-Peak: ₹
-                        {Math.round(cc.offPeakCost * scaleFactor).toLocaleString()}
+                        Peak: ₹{peakInr.toLocaleString()} • Off-Peak: ₹{offPeakInr.toLocaleString()}
                       </span>
                     </div>
                   </div>
@@ -955,12 +996,13 @@ export default function EnergyIntelligenceView({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 18 }}>
               {TOD_TARIFF_BREAKDOWN.map((t) => {
                 const kwhScaled = Math.round(t.kwh * scaleFactor);
-                const costScaled = Math.round(kwhScaled * t.rate);
+                const adjustedRate = t.rate * priceScale;
+                const costScaled = Math.round(kwhScaled * adjustedRate);
                 return (
                   <div key={t.period} className="phase-card">
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 600 }}>
                       <span>{t.period}</span>
-                      <span className="mono">₹{t.rate.toFixed(2)}/kWh</span>
+                      <span className="mono">₹{adjustedRate.toFixed(2)}/kWh</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
                       <span className="mono">{kwhScaled.toLocaleString()} kWh ({t.share}%)</span>
@@ -985,7 +1027,8 @@ export default function EnergyIntelligenceView({
               </div>
             </div>
           </div>
-        </section>
+          </section>
+        </>
       )}
 
       {/* SUB-TAB 4: SOLAR, BESS & DG INTEGRATION */}
