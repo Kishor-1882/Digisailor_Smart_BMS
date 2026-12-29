@@ -14,6 +14,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
 } from 'lucide-react';
+import Pagination from '../components/Pagination';
 import {
   PRODUCT_CAPABILITIES,
   TARGET_VERTICALS,
@@ -42,6 +43,7 @@ export default function CommandCentreView({
   liveTickOffset,
 }) {
   const [eventFilter, setEventFilter] = useState('all');
+  const [eventPage, setEventPage] = useState(1);
 
   const k = vertical.kpis;
   const livePower = Math.max(0, Math.round(k.powerKw + liveTickOffset));
@@ -51,6 +53,7 @@ export default function CommandCentreView({
     if (eventFilter === 'all') return true;
     return e.type === eventFilter;
   });
+  const pagedEvents = filteredEvents.slice((eventPage - 1) * 4, eventPage * 4);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
@@ -260,7 +263,10 @@ export default function CommandCentreView({
                   key={t.id}
                   type="button"
                   className={`filter-tab ${eventFilter === t.id ? 'active' : ''}`}
-                  onClick={() => setEventFilter(t.id)}
+                  onClick={() => {
+                    setEventFilter(t.id);
+                    setEventPage(1);
+                  }}
                 >
                   {t.label}
                 </button>
@@ -269,7 +275,7 @@ export default function CommandCentreView({
           </div>
 
           <div className="event-list">
-            {filteredEvents.map((evt) => (
+            {pagedEvents.map((evt) => (
               <div key={evt.id} className={`event-row ${evt.type}`}>
                 <div>
                   <div className="event-title">{evt.title}</div>
@@ -294,6 +300,12 @@ export default function CommandCentreView({
               </div>
             ))}
           </div>
+          <Pagination
+            totalItems={filteredEvents.length}
+            pageSize={4}
+            currentPage={eventPage}
+            onPageChange={setEventPage}
+          />
         </div>
 
         <div className="section-card">

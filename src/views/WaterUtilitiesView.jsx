@@ -9,8 +9,10 @@ import {
   ArrowRight,
   Layers,
   Leaf,
+  Search,
 } from 'lucide-react';
 import { DonutChart, HorizontalBarList } from '../components/AnalyticsCharts';
+import Pagination from '../components/Pagination';
 import {
   WATER_TANKS,
   WATER_24H_FLOW,
@@ -31,6 +33,13 @@ export default function WaterUtilitiesView({
 
   const [tickets, setTickets] = useState(INITIAL_SERVICE_TICKETS);
   const [flowIdx, setFlowIdx] = useState(2); // 04:00 night-flow leak window
+  const [eqSearch, setEqSearch] = useState('');
+  const [eqFilter, setEqFilter] = useState('All');
+  const [eqPage, setEqPage] = useState(1);
+  const [airSearch, setAirSearch] = useState('');
+  const [airFilter, setAirFilter] = useState('All');
+  const [ticketFilter, setTicketFilter] = useState('All');
+  const [ticketPage, setTicketPage] = useState(1);
 
   const handleCreateTicket = (assetLabel, issueText) => {
     const newTicket = {
@@ -310,13 +319,37 @@ export default function WaterUtilitiesView({
       {/* PAGE 2: COMPRESSED AIR & STEAM */}
       {subPage === 'air-steam' && (
         <section className="section-card">
-          <div className="section-header">
+          <div className="section-header" style={{ marginBottom: 12 }}>
             <div>
               <div className="section-eyebrow">COMPRESSED AIR &amp; STEAM</div>
               <h2 className="section-title">Industrial Utility Meters</h2>
               <p className="section-subtitle">
                 Track pressure, flow and consumption using suitable industrial meters.
               </p>
+            </div>
+          </div>
+          <div className="table-toolbar">
+            <div className="search-input-wrap">
+              <Search size={14} className="search-icon" />
+              <input
+                type="text"
+                className="search-input"
+                value={airSearch}
+                onChange={(e) => setAirSearch(e.target.value)}
+                placeholder="Search meter ID, utility line, protocol..."
+              />
+            </div>
+            <div className="filter-tabs">
+              {['All', 'Online', 'Leak Watch'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`filter-tab ${airFilter === st ? 'active' : ''}`}
+                  onClick={() => setAirFilter(st)}
+                >
+                  {st}
+                </button>
+              ))}
             </div>
           </div>
           <div style={{ overflowX: 'auto' }}>
@@ -334,7 +367,16 @@ export default function WaterUtilitiesView({
                 </tr>
               </thead>
               <tbody>
-                {AIR_STEAM_METERS.map((m) => (
+                {AIR_STEAM_METERS.filter((m) => {
+                  const q = airSearch.trim().toLowerCase();
+                  const matchQ =
+                    !q ||
+                    m.id.toLowerCase().includes(q) ||
+                    m.name.toLowerCase().includes(q) ||
+                    m.protocol.toLowerCase().includes(q);
+                  const matchSt = airFilter === 'All' || m.status === airFilter;
+                  return matchQ && matchSt;
+                }).map((m) => (
                   <tr key={m.id}>
                     <td className="mono" style={{ fontWeight: 700 }}>{m.id}</td>
                     <td style={{ fontWeight: 600 }}>{m.name}</td>
@@ -366,19 +408,63 @@ export default function WaterUtilitiesView({
               </tbody>
             </table>
           </div>
+          <Pagination
+            totalItems={
+              AIR_STEAM_METERS.filter((m) => {
+                const q = airSearch.trim().toLowerCase();
+                const matchQ =
+                  !q ||
+                  m.id.toLowerCase().includes(q) ||
+                  m.name.toLowerCase().includes(q) ||
+                  m.protocol.toLowerCase().includes(q);
+                const matchSt = airFilter === 'All' || m.status === airFilter;
+                return matchQ && matchSt;
+              }).length
+            }
+            pageSize={4}
+            currentPage={1}
+            onPageChange={() => {}}
+          />
         </section>
       )}
 
       {/* PAGE 3: PUMP & MOTOR HEALTH */}
       {subPage === 'equipment' && (
         <section className="section-card">
-          <div className="section-header">
+          <div className="section-header" style={{ marginBottom: 12 }}>
             <div>
               <div className="section-eyebrow">EQUIPMENT HEALTH</div>
               <h2 className="section-title">Pumps, Motors &amp; Condition Signals</h2>
               <p className="section-subtitle">
                 Monitor pump and motor status, operating hours and available condition signals.
               </p>
+            </div>
+          </div>
+          <div className="table-toolbar">
+            <div className="search-input-wrap">
+              <Search size={14} className="search-icon" />
+              <input
+                type="text"
+                className="search-input"
+                value={eqSearch}
+                onChange={(e) => setEqSearch(e.target.value)}
+                placeholder="Search pump, compressor, boiler..."
+              />
+            </div>
+            <div className="filter-tabs">
+              {['All', 'Running', 'Inspect', 'Standby'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`filter-tab ${eqFilter === st ? 'active' : ''}`}
+                  onClick={() => {
+                    setEqFilter(st);
+                    setEqPage(1);
+                  }}
+                >
+                  {st}
+                </button>
+              ))}
             </div>
           </div>
           <div style={{ overflowX: 'auto' }}>
@@ -396,7 +482,14 @@ export default function WaterUtilitiesView({
                 </tr>
               </thead>
               <tbody>
-                {UTILITY_EQUIPMENT.map((eq) => (
+                {UTILITY_EQUIPMENT.filter((eq) => {
+                  const q = eqSearch.trim().toLowerCase();
+                  const matchQ = !q || eq.id.toLowerCase().includes(q) || eq.name.toLowerCase().includes(q);
+                  const matchSt = eqFilter === 'All' || eq.status === eqFilter;
+                  return matchQ && matchSt;
+                })
+                  .slice((eqPage - 1) * 4, eqPage * 4)
+                  .map((eq) => (
                   <tr key={eq.id}>
                     <td className="mono" style={{ fontWeight: 700 }}>{eq.id}</td>
                     <td style={{ fontWeight: 600 }}>{eq.name}</td>
@@ -430,6 +523,19 @@ export default function WaterUtilitiesView({
               </tbody>
             </table>
           </div>
+          <Pagination
+            totalItems={
+              UTILITY_EQUIPMENT.filter((eq) => {
+                const q = eqSearch.trim().toLowerCase();
+                const matchQ = !q || eq.id.toLowerCase().includes(q) || eq.name.toLowerCase().includes(q);
+                const matchSt = eqFilter === 'All' || eq.status === eqFilter;
+                return matchQ && matchSt;
+              }).length
+            }
+            pageSize={4}
+            currentPage={eqPage}
+            onPageChange={setEqPage}
+          />
         </section>
       )}
 
@@ -445,9 +551,24 @@ export default function WaterUtilitiesView({
                   Detect exceptions, notify teams and create maintenance tasks through integrations.
                 </p>
               </div>
+              <div className="filter-tabs">
+                {['All', 'Open', 'Dispatched', 'Resolved'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    className={`filter-tab ${ticketFilter === st ? 'active' : ''}`}
+                    onClick={() => setTicketFilter(st)}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="event-list">
-              {tickets.map((t) => (
+              {tickets
+                .filter((t) => ticketFilter === 'All' || t.status === ticketFilter)
+                .slice((ticketPage - 1) * 4, ticketPage * 4)
+                .map((t) => (
                 <div key={t.id} className={`event-row ${t.priority === 'High' ? 'alarm' : 'info'}`}>
                   <div>
                     <div className="event-title">
@@ -475,6 +596,12 @@ export default function WaterUtilitiesView({
                 </div>
               ))}
             </div>
+            <Pagination
+              totalItems={tickets.filter((t) => ticketFilter === 'All' || t.status === ticketFilter).length}
+              pageSize={4}
+              currentPage={ticketPage}
+              onPageChange={setTicketPage}
+            />
           </div>
 
           <div className="section-card">

@@ -12,8 +12,10 @@ import {
   BarChart3,
   Cpu,
   ShieldAlert,
+  Search,
 } from 'lucide-react';
 import { DonutChart, HorizontalBarList } from '../components/AnalyticsCharts';
+import Pagination from '../components/Pagination';
 import {
   ENERGY_24H_PROFILE,
   ENERGY_7D_PROFILE,
@@ -43,6 +45,9 @@ export default function EnergyIntelligenceView({
   const [selectedIdx, setSelectedIdx] = useState(6);
   const [selectedMeterId, setSelectedMeterId] = useState('MDB-01');
   const [meterFilter, setMeterFilter] = useState('all');
+  const [meterSearch, setMeterSearch] = useState('');
+  const [meterPage, setMeterPage] = useState(1);
+  const [insightFilter, setInsightFilter] = useState('All');
   const [actionStates, setActionStates] = useState({});
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
@@ -95,10 +100,20 @@ export default function EnergyIntelligenceView({
     ENERGY_METERS_DETAILED.find((m) => m.id === selectedMeterId) || ENERGY_METERS_DETAILED[0];
 
   const filteredMeters = ENERGY_METERS_DETAILED.filter((m) => {
-    if (meterFilter === 'all') return true;
-    if (meterFilter === 'anomaly') return m.status === 'Anomaly';
-    if (meterFilter === 'renewables') return ['SOL-01', 'BESS-01', 'DG-01'].includes(m.id);
-    return true;
+    const matchesTab =
+      meterFilter === 'all'
+        ? true
+        : meterFilter === 'anomaly'
+        ? m.status === 'Anomaly'
+        : ['SOL-01', 'BESS-01', 'DG-01'].includes(m.id);
+    const q = meterSearch.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      m.id.toLowerCase().includes(q) ||
+      m.name.toLowerCase().includes(q) ||
+      m.zone.toLowerCase().includes(q) ||
+      m.protocol.toLowerCase().includes(q);
+    return matchesTab && matchesSearch;
   });
 
   const handleAssignAction = (id) => {
@@ -644,10 +659,24 @@ export default function EnergyIntelligenceView({
                   Detect abnormal baseload, demand spikes and recurring consumption patterns.
                 </p>
               </div>
+              <div className="filter-tabs">
+                {['All', 'High', 'Medium', 'Low'].map((sev) => (
+                  <button
+                    key={sev}
+                    type="button"
+                    className={`filter-tab ${insightFilter === sev ? 'active' : ''}`}
+                    onClick={() => setInsightFilter(sev)}
+                  >
+                    {sev}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="insights-grid">
-              {AI_ENERGY_INSIGHTS.map((item) => {
+              {AI_ENERGY_INSIGHTS.filter(
+                (item) => insightFilter === 'All' || item.severity === insightFilter
+              ).map((item) => {
                 const state = actionStates[item.id] || 'open';
                 return (
                   <div key={item.id} className={`insight-card ${item.severity}`}>
@@ -702,6 +731,21 @@ export default function EnergyIntelligenceView({
                   Click any meter row to inspect live 3-phase voltage, current, THD and power factor.
                 </p>
               </div>
+            </div>
+            <div className="table-toolbar">
+              <div className="search-input-wrap">
+                <Search size={14} className="search-icon" />
+                <input
+                  type="text"
+                  className="search-input"
+                  value={meterSearch}
+                  onChange={(e) => {
+                    setMeterSearch(e.target.value);
+                    setMeterPage(1);
+                  }}
+                  placeholder="Search meter ID, feeder, zone, protocol..."
+                />
+              </div>
               <div className="filter-tabs">
                 {[
                   { id: 'all', label: 'All (11)' },
@@ -712,7 +756,10 @@ export default function EnergyIntelligenceView({
                     key={f.id}
                     type="button"
                     className={`filter-tab ${meterFilter === f.id ? 'active' : ''}`}
-                    onClick={() => setMeterFilter(f.id)}
+                    onClick={() => {
+                      setMeterFilter(f.id);
+                      setMeterPage(1);
+                    }}
                   >
                     {f.label}
                   </button>
@@ -733,7 +780,9 @@ export default function EnergyIntelligenceView({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredMeters.map((m) => (
+                  {filteredMeters
+                    .slice((meterPage - 1) * 6, meterPage * 6)
+                    .map((m) => (
                     <tr
                       key={m.id}
                       className={`meter-row-clickable ${selectedMeter.id === m.id ? 'selected' : ''}`}
@@ -759,6 +808,12 @@ export default function EnergyIntelligenceView({
                 </tbody>
               </table>
             </div>
+            <Pagination
+              totalItems={filteredMeters.length}
+              pageSize={6}
+              currentPage={meterPage}
+              onPageChange={setMeterPage}
+            />
           </div>
 
           {/* 3-Phase Live Drill-Down Inspector */}

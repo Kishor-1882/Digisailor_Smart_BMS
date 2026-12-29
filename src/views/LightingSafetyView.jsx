@@ -5,8 +5,10 @@ import {
   ShieldCheck,
   Lock,
   CheckCircle2,
+  Search,
 } from 'lucide-react';
 import { DonutChart, HorizontalBarList } from '../components/AnalyticsCharts';
+import Pagination from '../components/Pagination';
 import {
   LIGHTING_ZONES,
   SPACE_UTILISATION,
@@ -18,6 +20,9 @@ export default function LightingSafetyView({
   activeSubPage = 'zones',
 }) {
   const [zones, setZones] = useState(LIGHTING_ZONES);
+  const [zoneSearch, setZoneSearch] = useState('');
+  const [zoneFilter, setZoneFilter] = useState('All');
+  const [zonePage, setZonePage] = useState(1);
 
   const handleToggleZone = (id) => {
     setZones((prev) =>
@@ -116,13 +121,37 @@ export default function LightingSafetyView({
       {activeSubPage === 'zones' && (
         <>
           <section className="section-card">
-            <div className="section-header">
+            <div className="section-header" style={{ marginBottom: 12 }}>
               <div>
                 <div className="section-eyebrow">SMART LIGHTING</div>
                 <h2 className="section-title">Zone Schedules &amp; Occupancy-Based Dimming</h2>
                 <p className="section-subtitle">
                   Adjust dimming levels or toggle zones (within commissioned schedule &amp; safety interlocks).
                 </p>
+              </div>
+            </div>
+            <div className="table-toolbar">
+              <div className="search-input-wrap">
+                <Search size={14} className="search-icon" />
+                <input
+                  type="text"
+                  className="search-input"
+                  value={zoneSearch}
+                  onChange={(e) => setZoneSearch(e.target.value)}
+                  placeholder="Search lighting zone or protocol..."
+                />
+              </div>
+              <div className="filter-tabs">
+                {['All', 'ON', 'OFF'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    className={`filter-tab ${zoneFilter === st ? 'active' : ''}`}
+                    onClick={() => setZoneFilter(st)}
+                  >
+                    {st}
+                  </button>
+                ))}
               </div>
             </div>
             <div style={{ overflowX: 'auto' }}>
@@ -139,7 +168,20 @@ export default function LightingSafetyView({
                   </tr>
                 </thead>
                 <tbody>
-                  {zones.map((z) => (
+                  {zones
+                    .filter((z) => {
+                      const q = zoneSearch.trim().toLowerCase();
+                      const matchQ =
+                        !q ||
+                        z.id.toLowerCase().includes(q) ||
+                        z.zone.toLowerCase().includes(q) ||
+                        z.protocol.toLowerCase().includes(q);
+                      const matchSt =
+                        zoneFilter === 'All' || (zoneFilter === 'ON' ? z.on : !z.on);
+                      return matchQ && matchSt;
+                    })
+                    .slice((zonePage - 1) * 4, zonePage * 4)
+                    .map((z) => (
                     <tr key={z.id}>
                       <td className="mono" style={{ fontWeight: 700 }}>{z.id}</td>
                       <td style={{ fontWeight: 600 }}>{z.zone}</td>
@@ -174,6 +216,24 @@ export default function LightingSafetyView({
                 </tbody>
               </table>
             </div>
+            <Pagination
+              totalItems={
+                zones.filter((z) => {
+                  const q = zoneSearch.trim().toLowerCase();
+                  const matchQ =
+                    !q ||
+                    z.id.toLowerCase().includes(q) ||
+                    z.zone.toLowerCase().includes(q) ||
+                    z.protocol.toLowerCase().includes(q);
+                  const matchSt =
+                    zoneFilter === 'All' || (zoneFilter === 'ON' ? z.on : !z.on);
+                  return matchQ && matchSt;
+                }).length
+              }
+              pageSize={4}
+              currentPage={zonePage}
+              onPageChange={setZonePage}
+            />
           </section>
 
           <section className="analytics-2col">

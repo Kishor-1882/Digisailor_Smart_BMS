@@ -94,7 +94,8 @@ export default function App() {
           selectedVertical={selectedVertical}
           onChangeVertical={setVerticalId}
           onInjectAnomaly={handleInjectAnomaly}
-          onRequestAssessment={() => setActiveTab('assessment')}
+          onRequestAssessment={() => handleSelectTab('assessment')}
+          onNavigate={handleSelectTab}
           clockText={clockText}
         />
 

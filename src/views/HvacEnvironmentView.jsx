@@ -14,8 +14,10 @@ import {
   ArrowRight,
   CalendarClock,
   Activity,
+  Search,
 } from 'lucide-react';
 import { DonutChart, HorizontalBarList } from '../components/AnalyticsCharts';
+import Pagination from '../components/Pagination';
 import {
   HVAC_CHILLERS,
   HVAC_AHUS,
@@ -54,6 +56,12 @@ export default function HvacEnvironmentView({
   };
   const [minHumidity, setMinHumidity] = useState(30);
   const [maxHumidity, setMaxHumidity] = useState(70);
+  const [plantSearch, setPlantSearch] = useState('');
+  const [plantStatusFilter, setPlantStatusFilter] = useState('All');
+  const [ahuSearch, setAhuSearch] = useState('');
+  const [plantPage, setPlantPage] = useState(1);
+  const [ahuPage, setAhuPage] = useState(1);
+  const [iaqFilter, setIaqFilter] = useState('All');
   const [selectedChillerId, setSelectedChillerId] = useState('CH-01');
   const [selectedAhuId, setSelectedAhuId] = useState('AHU-01');
   const [trendIdx, setTrendIdx] = useState(4); // 12:00 default
@@ -285,10 +293,34 @@ export default function HvacEnvironmentView({
           </section>
 
           <section className="section-card">
-            <div className="section-header">
+            <div className="section-header" style={{ marginBottom: 12 }}>
               <div>
                 <div className="section-eyebrow">HVAC PLANT MONITORING</div>
                 <h2 className="section-title">Chillers &amp; Primary Pumps (Click to Open Asset Page)</h2>
+              </div>
+            </div>
+            <div className="table-toolbar">
+              <div className="search-input-wrap">
+                <Search size={14} className="search-icon" />
+                <input
+                  type="text"
+                  className="search-input"
+                  value={plantSearch}
+                  onChange={(e) => setPlantSearch(e.target.value)}
+                  placeholder="Search chiller, pump, protocol..."
+                />
+              </div>
+              <div className="filter-tabs">
+                {['All', 'Running', 'Warning', 'Standby'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    className={`filter-tab ${plantStatusFilter === st ? 'active' : ''}`}
+                    onClick={() => setPlantStatusFilter(st)}
+                  >
+                    {st}
+                  </button>
+                ))}
               </div>
             </div>
             <div style={{ overflowX: 'auto' }}>
@@ -306,7 +338,18 @@ export default function HvacEnvironmentView({
                   </tr>
                 </thead>
                 <tbody>
-                  {HVAC_CHILLERS.map((c) => (
+                  {HVAC_CHILLERS.filter((c) => {
+                    const q = plantSearch.trim().toLowerCase();
+                    const matchQ =
+                      !q ||
+                      c.id.toLowerCase().includes(q) ||
+                      c.name.toLowerCase().includes(q) ||
+                      c.protocol.toLowerCase().includes(q);
+                    const matchSt = plantStatusFilter === 'All' || c.status === plantStatusFilter;
+                    return matchQ && matchSt;
+                  })
+                    .slice((plantPage - 1) * 4, plantPage * 4)
+                    .map((c) => (
                     <tr
                       key={c.id}
                       className="meter-row-clickable"
@@ -339,6 +382,23 @@ export default function HvacEnvironmentView({
                 </tbody>
               </table>
             </div>
+            <Pagination
+              totalItems={
+                HVAC_CHILLERS.filter((c) => {
+                  const q = plantSearch.trim().toLowerCase();
+                  const matchQ =
+                    !q ||
+                    c.id.toLowerCase().includes(q) ||
+                    c.name.toLowerCase().includes(q) ||
+                    c.protocol.toLowerCase().includes(q);
+                  const matchSt = plantStatusFilter === 'All' || c.status === plantStatusFilter;
+                  return matchQ && matchSt;
+                }).length
+              }
+              pageSize={4}
+              currentPage={plantPage}
+              onPageChange={setPlantPage}
+            />
           </section>
         </>
       )}
@@ -429,6 +489,16 @@ export default function HvacEnvironmentView({
               <div className="section-eyebrow">AIR HANDLING &amp; VENTILATION</div>
               <h2 className="section-title">AHU Fleet Console (Click Any Unit for Detail Page)</h2>
             </div>
+            <div className="search-input-wrap">
+              <Search size={14} className="search-icon" />
+              <input
+                type="text"
+                className="search-input"
+                value={ahuSearch}
+                onChange={(e) => setAhuSearch(e.target.value)}
+                placeholder="Search AHU ID or served zone..."
+              />
+            </div>
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table className="data-table">
@@ -445,7 +515,12 @@ export default function HvacEnvironmentView({
                 </tr>
               </thead>
               <tbody>
-                {HVAC_AHUS.map((a) => (
+                {HVAC_AHUS.filter((a) => {
+                  const q = ahuSearch.trim().toLowerCase();
+                  return !q || a.id.toLowerCase().includes(q) || a.zone.toLowerCase().includes(q);
+                })
+                  .slice((ahuPage - 1) * 4, ahuPage * 4)
+                  .map((a) => (
                   <tr
                     key={a.id}
                     className="meter-row-clickable"
@@ -471,6 +546,17 @@ export default function HvacEnvironmentView({
               </tbody>
             </table>
           </div>
+          <Pagination
+            totalItems={
+              HVAC_AHUS.filter((a) => {
+                const q = ahuSearch.trim().toLowerCase();
+                return !q || a.id.toLowerCase().includes(q) || a.zone.toLowerCase().includes(q);
+              }).length
+            }
+            pageSize={4}
+            currentPage={ahuPage}
+            onPageChange={setAhuPage}
+          />
         </section>
       )}
 
@@ -645,10 +731,22 @@ export default function HvacEnvironmentView({
                 <div className="section-eyebrow">INDOOR ENVIRONMENTAL QUALITY</div>
                 <h2 className="section-title">Zone Comfort, CO₂ &amp; Live Occupancy</h2>
               </div>
+              <div className="filter-tabs">
+                {['All', 'Optimal', 'Elevated CO₂'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    className={`filter-tab ${iaqFilter === st ? 'active' : ''}`}
+                    onClick={() => setIaqFilter(st)}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="insights-grid">
-              {IAQ_ZONES.map((z) => (
+              {IAQ_ZONES.filter((z) => iaqFilter === 'All' || z.status === iaqFilter).map((z) => (
                 <div key={z.zone} className="insight-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span className="status-badge online">{z.mode}</span>
@@ -738,6 +836,23 @@ export default function HvacEnvironmentView({
                 </tbody>
               </table>
             </div>
+            <Pagination
+              totalItems={
+                HVAC_CHILLERS.filter((c) => {
+                  const q = plantSearch.trim().toLowerCase();
+                  const matchQ =
+                    !q ||
+                    c.id.toLowerCase().includes(q) ||
+                    c.name.toLowerCase().includes(q) ||
+                    c.protocol.toLowerCase().includes(q);
+                  const matchSt = plantStatusFilter === 'All' || c.status === plantStatusFilter;
+                  return matchQ && matchSt;
+                }).length
+              }
+              pageSize={4}
+              currentPage={plantPage}
+              onPageChange={setPlantPage}
+            />
           </section>
         </>
       )}
