@@ -7,6 +7,15 @@ import {
   ShieldCheck,
   AlertTriangle,
   Layers,
+  Wind,
+  Zap,
+  Leaf,
+  Snowflake,
+  BarChart3,
+  Building2,
+  BellRing,
+  ArrowRight,
+  MessageSquare,
 } from 'lucide-react';
 import { DonutChart, HorizontalBarList } from '../components/AnalyticsCharts';
 import {
@@ -24,6 +33,7 @@ export default function AiDigitalTwinView({
   const [selectedPinId, setSelectedPinId] = useState('pin-mdb03');
   const [forecastIdx, setForecastIdx] = useState(3);
   const [chatInput, setChatInput] = useState('');
+  const [activeSpecialist, setActiveSpecialist] = useState('Digisailor General Assistant');
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
@@ -381,9 +391,103 @@ export default function AiDigitalTwinView({
         </>
       )}
 
-      {/* SUB-PAGE 3: NATURAL-LANGUAGE ASSISTANT */}
+      {/* SUB-PAGE 3: NATURAL-LANGUAGE ASSISTANT & AI SPECIALISTS HUB */}
       {activeSubPage === 'assistant' && (
-        <section className="ops-grid">
+        <>
+          <section className="section-card">
+            <div className="section-header" style={{ marginBottom: 14 }}>
+              <div>
+                <div className="section-eyebrow">DIGISAILOR AI • SPECIALIST AGENTS</div>
+                <h2 className="section-title" style={{ marginBottom: 2 }}>
+                  AI-Powered Insights &amp; Operations Specialists
+                </h2>
+                <p className="section-subtitle">
+                  Select a domain specialist to query authorised telemetry or retrieve approved SOPs.
+                </p>
+              </div>
+              <span className="status-badge online">Active: {activeSpecialist}</span>
+            </div>
+
+            {[
+              {
+                group: 'General Assistance',
+                items: [
+                  { name: 'Digisailor General Assistant', desc: 'General AI assistant for energy insights, building management and operational support', icon: <MessageSquare size={15} color="#16a34a" />, prompt: `Summarise current building health & energy status for ${vertical.siteName}` },
+                ],
+              },
+              {
+                group: 'Specialists',
+                items: [
+                  { name: 'Digisailor HVAC Specialist', desc: 'Specialized AI for HVAC system analysis, temperature control, and energy efficiency', icon: <Wind size={15} color="#d97706" />, prompt: 'Check chiller approach temp and AHU cycling efficiency' },
+                  { name: 'Digisailor Power Specialist', desc: 'AI-powered power meter analysis, consumption tracking, and demand forecasting', icon: <Zap size={15} color="#ca8a04" />, prompt: 'Analyze power factor anomalies and peak demand headroom' },
+                  { name: 'Digisailor Energy Management Specialist', desc: 'Comprehensive energy management, sustainability insights, and cost optimization', icon: <Leaf size={15} color="#16a34a" />, prompt: 'Identify top kWh & ₹ tariff savings opportunities today' },
+                  { name: 'Digisailor Refrigeration & Cold-Chain Specialist', desc: 'AI-powered cold storage monitoring, HACCP/FDA compliance, and excursion alerts', icon: <Snowflake size={15} color="#0284c7" />, prompt: 'Verify cold storage compliance and freezer temperature bands' },
+                ],
+              },
+              {
+                group: 'Analysts',
+                items: [
+                  { name: 'Digisailor Site Analyst', desc: 'Comprehensive site analysis with AI-powered insights and recommendations', icon: <BarChart3 size={15} color="#2563eb" />, prompt: `Run full diagnostic benchmarking for ${vertical.siteName}` },
+                  { name: 'Digisailor Site Operations', desc: 'AI-powered site operations management, status monitoring, and performance optimization', icon: <Building2 size={15} color="#7c3aed" />, prompt: 'Review daily operational schedules and occupancy alignment' },
+                ],
+              },
+              {
+                group: 'Operations',
+                items: [
+                  { name: 'Digisailor Bulk Management Specialist', desc: 'AI-powered bulk portfolio, site and device operations, and batch template rollouts', icon: <Layers size={15} color="#9333ea" />, prompt: 'Recommend sites ready for occupancy-led bulk template rollout' },
+                  { name: 'Digisailor Alarms & Alerts Specialist', desc: 'AI-powered alarm configuration, escalation routing, and intelligent alert analysis', icon: <BellRing size={15} color="#dc2626" />, prompt: 'Summarise active critical alarms and recommended escalations' },
+                ],
+              },
+            ].map((sec) => (
+              <div key={sec.group} style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                  {sec.group}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
+                  {sec.items.map((sp) => {
+                    const isSel = activeSpecialist === sp.name;
+                    return (
+                      <button
+                        key={sp.name}
+                        type="button"
+                        onClick={() => {
+                          setActiveSpecialist(sp.name);
+                          setMessages((prev) => [
+                            ...prev,
+                            { role: 'user', text: `[${sp.name}] ${sp.prompt}` },
+                            {
+                              role: 'assistant',
+                              text: `${sp.name} ready for ${vertical.siteName}: Analysed authorised telemetry (${vertical.connectedPoints} points). Peak demand is ${vertical.kpis.peakKw} kW with ${vertical.kpis.comfortScore}% comfort compliance — all safety interlocks remain enforced.`,
+                            },
+                          ]);
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          padding: 12,
+                          borderRadius: 10,
+                          border: isSel ? '2px solid #16a34a' : '1px solid var(--border)',
+                          background: isSel ? '#f0fdf4' : '#f8fafc',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          {sp.icon}
+                          <ArrowRight size={13} color="var(--text-muted)" />
+                        </div>
+                        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>{sp.name}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.35 }}>{sp.desc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </section>
+
+          <section className="ops-grid">
           <div className="section-card">
             <div className="section-header">
               <div>
@@ -479,6 +583,7 @@ export default function AiDigitalTwinView({
             </div>
           </div>
         </section>
+        </>
       )}
 
       {/* Mandatory AI & Visual Disclaimer */}

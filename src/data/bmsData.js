@@ -2,16 +2,38 @@ export const SIDEBAR_GROUPS = [
   {
     group: 'Operations',
     items: [
+      {
+        id: 'dashboard',
+        label: 'Executive Dashboard',
+        badge: '4 pages',
+        badgeType: 'ai',
+        ready: true,
+        defaultSub: 'home',
+        children: [
+          { id: 'home', label: 'Home' },
+          { id: 'energy-dashboard', label: 'Energy Dashboard' },
+          { id: 'maintenance-dashboard', label: 'Maintenance Dashboard' },
+          { id: 'analytics-overview', label: 'Analytics Overview' },
+        ],
+      },
       { id: 'overview', label: 'Command Centre', badge: 'Live', badgeType: 'live', ready: true },
       {
         id: 'energy',
         label: 'Energy Intelligence',
-        badge: '5 pages',
+        badge: '13 pages',
         badgeType: 'live',
         ready: true,
         defaultSub: 'load',
         children: [
           { id: 'load', label: 'Load & AI Insights' },
+          { id: 'energy-consumption', label: 'Energy Consumption' },
+          { id: 'consumption-trends', label: 'Consumption Trends' },
+          { id: 'demand-forecast', label: 'Demand Forecasting' },
+          { id: 'peak-demand', label: 'Peak Demand Analysis' },
+          { id: 'phase-balance', label: 'Phase Balance Analysis' },
+          { id: 'power-quality', label: 'Power Quality Analysis' },
+          { id: 'meter-maintenance', label: 'Predictive Maintenance' },
+          { id: 'vfd-savings', label: 'VFD / DrivePak Savings' },
           { id: 'anomaly', label: 'Anomaly Detection' },
           { id: 'metering', label: '3-Phase Sub-Metering' },
           { id: 'tariff', label: 'Tariff & Cost Centres' },
@@ -21,7 +43,7 @@ export const SIDEBAR_GROUPS = [
       {
         id: 'hvac',
         label: 'HVAC & Environment',
-        badge: '4 pages',
+        badge: '14 pages',
         badgeType: 'live',
         ready: true,
         defaultSub: 'plant',
@@ -29,6 +51,16 @@ export const SIDEBAR_GROUPS = [
           { id: 'plant', label: 'Chiller Plant & Loops' },
           { id: 'ahu', label: 'AHU & Ductwork Console' },
           { id: 'iaq', label: 'Humidity & IAQ Analysis' },
+          { id: 'cycling', label: 'Cycling Analysis' },
+          { id: 'hvac-energy', label: 'HVAC Energy Consumption' },
+          { id: 'realtime-temp', label: 'Realtime Temp Monitoring' },
+          { id: 'runtime-trends', label: 'Runtime Trends' },
+          { id: 'refrigeration', label: 'Refrigeration & Cold Chain' },
+          { id: 'failure', label: 'Equipment Failure Prediction' },
+          { id: 'setpoint-dev', label: 'Setpoint Deviation' },
+          { id: 'temp-diff', label: 'Temperature Differential' },
+          { id: 'runtime-eff', label: 'Runtime Efficiency' },
+          { id: 'multi-site', label: 'Multi-Site Comparison' },
           { id: 'optimisation', label: 'AI Simulator & Audit Log' },
         ],
       },
@@ -77,11 +109,60 @@ export const SIDEBAR_GROUPS = [
           { id: 'safety', label: 'Fire & Security (Read-Only)' },
         ],
       },
+      {
+        id: 'assistant',
+        label: 'Enterprise Assistant',
+        badge: '5 pages',
+        badgeType: 'live',
+        ready: true,
+        defaultSub: 'alarm-assistant',
+        children: [
+          { id: 'alarm-assistant', label: 'Alarm Assistant' },
+          { id: 'adr-assistant', label: 'ADR Assistant' },
+          { id: 'demand-limiting', label: 'Demand Limiting Assistant' },
+          { id: 'floor-plan', label: 'Floor Plan Assistant' },
+          { id: 'bulk-action', label: 'Bulk Action & Jobs' },
+        ],
+      },
     ],
   },
   {
     group: 'Platform',
     items: [
+      {
+        id: 'fleet',
+        label: 'Sites & Device Registry',
+        badge: '5 pages',
+        badgeType: 'live',
+        ready: true,
+        defaultSub: 'sites',
+        children: [
+          { id: 'sites', label: 'Sites List & Map' },
+          { id: 'devices', label: 'Device Details & Add' },
+          { id: 'sensors', label: 'Sensors Analytics' },
+          { id: 'templates', label: 'Automation Templates' },
+          { id: 'knowledge', label: 'Knowledge Base & SOPs' },
+        ],
+      },
+      {
+        id: 'admin',
+        label: 'Platform Management',
+        badge: '9 pages',
+        badgeType: 'live',
+        ready: true,
+        defaultSub: 'customers',
+        children: [
+          { id: 'customers', label: 'Customers' },
+          { id: 'organizations', label: 'Organizations' },
+          { id: 'personas', label: 'Personas' },
+          { id: 'sensor-types', label: 'Sensor Types' },
+          { id: 'announcements', label: 'System Announcements' },
+          { id: 'rma', label: 'RMA & Hardware Returns' },
+          { id: 'fota', label: 'FOTA (Firmware OTA)' },
+          { id: 'work-orders', label: 'Work Orders' },
+          { id: 'account-info', label: 'Account Information' },
+        ],
+      },
       {
         id: 'architecture',
         label: 'Retrofit & Architecture',
@@ -109,6 +190,7 @@ export const SIDEBAR_GROUPS = [
 export const TARGET_VERTICALS = [
   {
     id: 'it-park',
+    orgId: 'ORG-101',
     label: 'IT Parks',
     siteName: 'Digisailor Tech Park — Tower A & B',
     location: 'Chennai, India',
@@ -131,6 +213,7 @@ export const TARGET_VERTICALS = [
   },
   {
     id: 'factory',
+    orgId: 'ORG-102',
     label: 'Factories',
     siteName: 'Precision Auto Components Plant 02',
     location: 'Hosur Industrial Corridor',
@@ -153,6 +236,7 @@ export const TARGET_VERTICALS = [
   },
   {
     id: 'hospital',
+    orgId: 'ORG-101',
     label: 'Hospitals',
     siteName: 'MedCare Multi-Specialty Centre',
     location: 'Bengaluru, India',
@@ -175,6 +259,7 @@ export const TARGET_VERTICALS = [
   },
   {
     id: 'hotel',
+    orgId: 'ORG-103',
     label: 'Hotels',
     siteName: 'Grand Horizon Business Hotel',
     location: 'Mumbai, India',
@@ -197,6 +282,7 @@ export const TARGET_VERTICALS = [
   },
   {
     id: 'airport',
+    orgId: 'ORG-103',
     label: 'Airports',
     siteName: 'Regional Terminal Concourse B',
     location: 'Hyderabad, India',
@@ -219,6 +305,7 @@ export const TARGET_VERTICALS = [
   },
   {
     id: 'campus',
+    orgId: 'ORG-101',
     label: 'Campuses',
     siteName: 'National Institute Innovation Campus',
     location: 'Pune, India',
@@ -241,6 +328,7 @@ export const TARGET_VERTICALS = [
   },
   {
     id: 'warehouse',
+    orgId: 'ORG-102',
     label: 'Warehouses',
     siteName: 'South Hub Cold & Dry Logistics',
     location: 'Sriperumbudur, India',
@@ -263,6 +351,7 @@ export const TARGET_VERTICALS = [
   },
   {
     id: 'data-centre',
+    orgId: 'ORG-101',
     label: 'Data Centres',
     siteName: 'EdgeCore Tier-III Colocation Facility',
     location: 'Navi Mumbai, India',
@@ -281,6 +370,52 @@ export const TARGET_VERTICALS = [
       iaqRh: 44,
       waterFlow: 132.0,
       tankPct: 94,
+    },
+  },
+  {
+    id: 'factory-2',
+    orgId: 'ORG-102',
+    label: 'Factories',
+    siteName: 'Coimbatore Precision Foundry Unit 04',
+    location: 'Coimbatore, India',
+    area: '215,000 sq.ft • 2 Furnace & CNC Bays',
+    connectedPoints: '1,790 pts',
+    protocols: 'OPC UA • Modbus TCP • MQTT',
+    kpis: {
+      powerKw: 980,
+      peakKw: 1150,
+      todayKwh: 15100,
+      baselineDiff: '-10.1% vs baseline',
+      solarPct: 29,
+      solarKw: 284,
+      iaqCo2: 690,
+      iaqTemp: 25.4,
+      iaqRh: 47,
+      waterFlow: 71.0,
+      tankPct: 79,
+    },
+  },
+  {
+    id: 'hotel-2',
+    orgId: 'ORG-103',
+    label: 'Hotels',
+    siteName: 'Grand Horizon Resort & Convention',
+    location: 'Kochi, India',
+    area: '195,000 sq.ft • 165 Keys',
+    connectedPoints: '1,340 pts',
+    protocols: 'KNX • BACnet/IP • Modbus',
+    kpis: {
+      powerKw: 445,
+      peakKw: 560,
+      todayKwh: 6890,
+      baselineDiff: '-9.2% vs baseline',
+      solarPct: 22,
+      solarKw: 98,
+      iaqCo2: 530,
+      iaqTemp: 22.8,
+      iaqRh: 56,
+      waterFlow: 82.0,
+      tankPct: 87,
     },
   },
 ];
@@ -884,4 +1019,186 @@ export const RBAC_ROLES = [
   { role: 'Facility Operator', telemetry: 'Full Read', setpoints: 'Request / Ack Alarms', admin: 'None', mfa: 'Enforced' },
   { role: 'ESG / Finance Auditor', telemetry: 'Energy & Water Read', setpoints: 'Read-Only', admin: 'Export Reports', mfa: 'Enforced' },
   { role: 'Edge Gateway Service', telemetry: 'TLS 1.3 Write', setpoints: 'Interlock-Gated', admin: 'Cert-Pinned', mfa: 'mTLS' },
+];
+
+
+export const NEXREV_TEMPLATES = [
+  {
+    id: 'tpl-1',
+    name: 'IT Park — Default Smart BMS Framework',
+    category: 'Default • IT Parks',
+    startDate: '01/15/2027',
+    equipment: 'HVAC • Lighting • Energy • IAQ',
+    schedules: 6,
+    org: 'Digisailor Enterprise',
+    status: 'Published',
+  },
+  {
+    id: 'tpl-2',
+    name: 'Factory — Chiller, Air & Steam Master Template',
+    category: 'Industrial • Factories',
+    startDate: '02/01/2027',
+    equipment: 'Chillers • Compressed Air • Steam • Meters',
+    schedules: 10,
+    org: 'Digisailor Industrial',
+    status: 'Published',
+  },
+  {
+    id: 'tpl-3',
+    name: 'Hospital — 24x7 Clinical IAQ & Life-Safety Template',
+    category: 'Healthcare • Hospitals',
+    startDate: '02/10/2027',
+    equipment: 'AHUs • IAQ • Medical Chilled Loop • Read-Only Fire',
+    schedules: 8,
+    org: 'Digisailor Healthcare',
+    status: 'Published',
+  },
+  {
+    id: 'tpl-4',
+    name: 'Hotel — Occupancy-Led Guest & Common Area Template',
+    category: 'Hospitality • Hotels',
+    startDate: '02/18/2027',
+    equipment: 'HVAC • KNX Lighting • Water • Solar',
+    schedules: 5,
+    org: 'Digisailor Hospitality',
+    status: 'Published',
+  },
+  {
+    id: 'tpl-5',
+    name: 'Campus — Academic Block & Holiday Setback',
+    category: 'Education • Campuses',
+    startDate: '03/01/2027',
+    equipment: 'AHUs • Lighting • Occupancy • Solar + BESS',
+    schedules: 9,
+    org: 'Digisailor Campuses',
+    status: 'Draft',
+  },
+];
+
+export const KNOWLEDGE_ARTICLES = [
+  {
+    id: 'kb-1',
+    tag: 'Getting Started',
+    level: 'beginner',
+    title: 'Digisailor Smart BMS Enterprise Guide',
+    desc: 'Step-by-step instructions for navigating the Command Centre, switching facility profiles, acknowledging alarms, and reviewing AI insights.',
+    views: 142,
+  },
+  {
+    id: 'kb-2',
+    tag: 'Edge & Retrofit',
+    level: 'intermediate',
+    title: 'Edge Gateway User Manual (BACnet / Modbus / KNX / OPC UA)',
+    desc: 'Hardware setup, OT network segmentation, register mapping, and commissioning checks for connecting existing BMS and meters.',
+    views: 98,
+  },
+  {
+    id: 'kb-3',
+    tag: 'Approved SOP',
+    level: 'operator',
+    title: 'SOP-HV-12: Chiller Condenser Approach & Interlock Safety',
+    desc: 'Approved engineering procedure when condenser approach exceeds 3.5 °C. Existing life-safety and high-pressure interlocks remain authoritative.',
+    views: 76,
+  },
+  {
+    id: 'kb-4',
+    tag: 'Approved SOP',
+    level: 'operator',
+    title: 'SOP-EN-04: Off-Hours Baseload Lockout & Schedule Audit',
+    desc: 'Checklist for investigating overnight kW baseload anomalies on floor DBs and enforcing occupancy-led lighting & AHU schedules.',
+    views: 64,
+  },
+  {
+    id: 'kb-5',
+    tag: 'Sustainability',
+    level: 'beginner',
+    title: 'Connecting Smart BMS Telemetry to Asset 360 & ESG 360',
+    desc: 'How measured energy, water, steam, and equipment runtime histories flow automatically into maintenance and ESG reporting.',
+    views: 53,
+  },
+];
+
+
+export const NEXREV_CUSTOMERS = [
+  { id: 'CUST-01', name: 'Digisailor Tech Park Ltd', sites: 4, devices: 148, plan: 'Enterprise', status: 'Active' },
+  { id: 'CUST-02', name: 'Precision Auto Components', sites: 3, devices: 210, plan: 'Industrial', status: 'Active' },
+  { id: 'CUST-03', name: 'MedCare Health Network', sites: 6, devices: 320, plan: 'Healthcare', status: 'Active' },
+  { id: 'CUST-04', name: 'Grand Horizon Hospitality', sites: 5, devices: 185, plan: 'Enterprise', status: 'Active' },
+];
+
+export const NEXREV_ORGANIZATIONS = [
+  { id: 'ORG-101', name: 'South & West Commercial Division', parent: 'Digisailor Enterprise', sites: 4, timezone: 'Asia/Kolkata', status: 'Active' },
+  { id: 'ORG-102', name: 'Industrial Manufacturing Corridor', parent: 'Digisailor Industrial', sites: 3, timezone: 'Asia/Kolkata', status: 'Active' },
+  { id: 'ORG-103', name: 'Hospitality & Transit Group', parent: 'Digisailor Hospitality', sites: 3, timezone: 'Asia/Kolkata', status: 'Active' },
+];
+
+export const NEXREV_PERSONAS = [
+  { name: 'Platform Admin', users: 3, scope: 'Full Multi-Site & Hardware Config', mfa: 'Required' },
+  { name: 'Chief Engineer', users: 8, scope: 'Approve Setpoints, Schedules & Interlocks', mfa: 'Required' },
+  { name: 'Facility Operator', users: 24, scope: 'Monitor Telemetry & Acknowledge Alarms', mfa: 'Required' },
+  { name: 'ESG & Finance Auditor', users: 6, scope: 'Read-Only Energy, Water & Cost Reports', mfa: 'Required' },
+];
+
+export const NEXREV_SENSOR_TYPES = [
+  { id: 'SNS-01', name: '0-10V Humidity Sensor', category: 'rtu • hvac • mio', signal: '0–10 V DC', range: '0–100% RH', status: 'Active' },
+  { id: 'SNS-02', name: 'NTC 10K Space Temp Sensor', category: 'hvac • ahu', signal: '10kΩ Type II', range: '-10 to 60 °C', status: 'Active' },
+  { id: 'SNS-03', name: 'NDIR CO₂ Indoor Air Sensor', category: 'iaq • ahu', signal: 'Modbus / 0-10V', range: '0–5,000 ppm', status: 'Active' },
+  { id: 'SNS-04', name: 'Split-Core CT Power Clamp', category: 'energy • meter', signal: 'Modbus TCP/RTU', range: '0–2,000 A', status: 'Active' },
+  { id: 'SNS-05', name: 'Filter Differential Pressure (ΔP)', category: 'ahu • hvac', signal: '4–20 mA', range: '0–500 Pa', status: 'Active' },
+];
+
+export const NEXREV_ANNOUNCEMENTS = [
+  { id: 'ANN-01', title: 'Scheduled Edge Gateway Firmware v4.2 Rollout', window: 'Sun 02:00–03:30 IST', impact: 'Zero control interruption; telemetry buffered locally', status: 'Published' },
+  { id: 'ANN-02', title: 'ESG 360 Automated Monthly Water & Carbon Sync', window: '1st of every month', impact: 'Automated export enabled for all Enterprise sites', status: 'Published' },
+];
+
+export const ALARM_ASSISTANT_RULES = [
+  { id: 'ALM-R1', name: 'Off-Hours Baseload Anomaly (> +25% vs 30d)', target: 'All Energy Meters', notify: 'Email + Mobile + Asset 360', active: true },
+  { id: 'ALM-R2', name: 'Chiller Condenser Approach > 3.5 °C', target: 'Chiller Plant', notify: 'Chief Engineer + BMS', active: true },
+  { id: 'ALM-R3', name: 'Zone CO₂ > 900 ppm for 15 mins', target: 'Conference & Operations', notify: 'Facility Operator', active: true },
+  { id: 'ALM-R4', name: 'Night Water Flow > 8 L/min (01:00–05:00)', target: 'Domestic Water Risers', notify: 'Plumbing + Asset 360', active: true },
+];
+
+
+export const INITIAL_BULK_JOBS = [
+  {
+    id: 'JOB-901',
+    name: 'Updating HVAC Comfort Schedule',
+    org: 'South & West Commercial Division',
+    siteCount: 4,
+    created: '12/30/2026 09:45',
+    execType: 'Immediate',
+    scheduled: 'Permanent',
+    status: 'Completed',
+  },
+  {
+    id: 'JOB-902',
+    name: 'Enable Occupancy-Led Lighting Setback',
+    org: 'Hospitality & Transit Group',
+    siteCount: 3,
+    created: '12/30/2026 09:15',
+    execType: 'Immediate',
+    scheduled: 'Permanent',
+    status: 'Completed',
+  },
+  {
+    id: 'JOB-903',
+    name: 'Peak Tariff BESS Discharge Sync',
+    org: 'Industrial Manufacturing Corridor',
+    siteCount: 3,
+    created: '12/30/2026 08:30',
+    execType: 'Scheduled',
+    scheduled: '12/30/2026 18:00',
+    status: 'Scheduled',
+  },
+  {
+    id: 'JOB-904',
+    name: 'Return Chiller Loops to Normal Mode',
+    org: 'South & West Commercial Division',
+    siteCount: 4,
+    created: '12/29/2026 20:10',
+    execType: 'Manual',
+    scheduled: 'One-time',
+    status: 'Completed',
+  },
 ];

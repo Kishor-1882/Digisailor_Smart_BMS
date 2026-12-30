@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 export function DonutChart({ title, subtitle, segments, centerLabel, centerValue }) {
   const total = segments.reduce((sum, s) => sum + s.value, 0) || 1;
@@ -94,6 +94,7 @@ export function DonutChart({ title, subtitle, segments, centerLabel, centerValue
 }
 
 export function HorizontalBarList({ title, subtitle, items, maxValue = 100, unit = '' }) {
+  const [hoveredIdx, setHoveredIdx] = useState(null);
   return (
     <div className="section-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
@@ -104,14 +105,20 @@ export function HorizontalBarList({ title, subtitle, items, maxValue = 100, unit
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {items.map((item) => {
+        {items.map((item, idx) => {
           const pct = Math.min(100, Math.round((item.value / maxValue) * 100));
+          const display = item.displayValue || `${item.value}${unit}`;
           return (
-            <div key={item.label} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <div
+              key={item.label}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 5, cursor: 'default' }}
+            >
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
                 <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.label}</span>
                 <span className="mono" style={{ fontWeight: 700, color: item.color || 'var(--text-primary)' }}>
-                  {item.displayValue || `${item.value}${unit}`}
+                  {display}
                 </span>
               </div>
               <div className="progress-track" style={{ height: 9 }}>
@@ -123,6 +130,27 @@ export function HorizontalBarList({ title, subtitle, items, maxValue = 100, unit
                   }}
                 />
               </div>
+              {hoveredIdx === idx && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: -30,
+                    background: '#0f172a',
+                    color: '#f8fafc',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    padding: '4px 9px',
+                    borderRadius: 6,
+                    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.2)',
+                    pointerEvents: 'none',
+                    zIndex: 10,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {item.label}: <span className="mono">{display}</span>
+                </div>
+              )}
             </div>
           );
         })}

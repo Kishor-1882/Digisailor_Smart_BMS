@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Building2, AlertTriangle, Radio, ClipboardCheck, Search } from 'lucide-react';
+import { Building2, AlertTriangle, Radio, ClipboardCheck, Search, BellRing } from 'lucide-react';
 import {
   TARGET_VERTICALS,
   SIDEBAR_GROUPS,
@@ -11,12 +11,18 @@ import {
 } from '../data/bmsData';
 
 export default function TopBar({
+  organizations = [],
+  selectedOrgId = 'ALL',
+  onChangeOrg,
+  orgSites = TARGET_VERTICALS,
   selectedVertical,
   onChangeVertical,
   onInjectAnomaly,
   onRequestAssessment,
   onNavigate,
   clockText,
+  activeAlarmCount = 0,
+  onOpenAlarms,
 }) {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
@@ -96,14 +102,31 @@ export default function TopBar({
 
         <div className="facility-select-wrap">
           <Building2 size={15} color="#16a34a" />
-          <label htmlFor="vertical-switcher">Facility:</label>
+          <label htmlFor="org-switcher">Org:</label>
+          <select
+            id="org-switcher"
+            className="facility-select"
+            value={selectedOrgId}
+            onChange={(e) => onChangeOrg && onChangeOrg(e.target.value)}
+          >
+            <option value="ALL">All Organizations ({TARGET_VERTICALS.length} sites)</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name} ({org.sites} sites)
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="facility-select-wrap">
+          <label htmlFor="vertical-switcher">Site:</label>
           <select
             id="vertical-switcher"
             className="facility-select"
             value={selectedVertical.id}
             onChange={(e) => onChangeVertical(e.target.value)}
           >
-            {TARGET_VERTICALS.map((v) => (
+            {orgSites.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.label} — {v.siteName}
               </option>
@@ -120,6 +143,31 @@ export default function TopBar({
       </div>
 
       <div className="topbar-actions">
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={onOpenAlarms}
+          title="Open System Alarms"
+          style={{ position: 'relative', padding: '7px 11px' }}
+        >
+          <BellRing size={15} color={activeAlarmCount > 0 ? '#dc2626' : '#15803d'} />
+          {activeAlarmCount > 0 && (
+            <span
+              className="mono"
+              style={{
+                background: '#dc2626',
+                color: '#ffffff',
+                fontSize: 10,
+                fontWeight: 800,
+                borderRadius: 999,
+                padding: '1px 6px',
+                marginLeft: 2,
+              }}
+            >
+              {activeAlarmCount}
+            </span>
+          )}
+        </button>
         <button type="button" className="btn btn-danger-soft" onClick={onInjectAnomaly}>
           <AlertTriangle size={14} />
           Simulate Anomaly

@@ -13,6 +13,8 @@ import {
   Cpu,
   ShieldAlert,
   Search,
+  Eye,
+  Download,
 } from 'lucide-react';
 import { DonutChart, HorizontalBarList } from '../components/AnalyticsCharts';
 import Pagination from '../components/Pagination';
@@ -25,6 +27,7 @@ import {
   TOD_TARIFF_BREAKDOWN,
   SOLAR_STRINGS,
   AI_ENERGY_INSIGHTS,
+  TARGET_VERTICALS,
 } from '../data/bmsData';
 
 export default function EnergyIntelligenceView({
@@ -43,6 +46,12 @@ export default function EnergyIntelligenceView({
   const [timeframe, setTimeframe] = useState('24h');
   const [showBaseline, setShowBaseline] = useState(true);
   const [showSolar, setShowSolar] = useState(true);
+  const [peakTableMode, setPeakTableMode] = useState('Table');
+  const [phaseTableMode, setPhaseTableMode] = useState('Table');
+  const [trendMeterIds, setTrendMeterIds] = useState([ENERGY_METERS_DETAILED[0]?.id || 'MDB-01']);
+  const [trendMeterSearch, setTrendMeterSearch] = useState('');
+  const [vfdKwhRate, setVfdKwhRate] = useState(8.5);
+  const [vfdDemandRate, setVfdDemandRate] = useState(350);
   const [selectedIdx, setSelectedIdx] = useState(6);
   const [selectedMeterId, setSelectedMeterId] = useState('MDB-01');
   const [meterFilter, setMeterFilter] = useState('all');
@@ -437,6 +446,33 @@ export default function EnergyIntelligenceView({
                 { label: 'MDB-02 • HVAC Chiller Plant', value: 1.85, displayValue: '1.85', color: '#22c55e' },
                 { label: 'PMP-01 • Domestic & Chilled Pumps', value: 1.22, displayValue: '1.22', color: '#22c55e' },
                 { label: 'LFT-01 • Passenger Lifts', value: 0.94, displayValue: '0.94', color: '#22c55e' },
+              ]}
+            />
+          </section>
+
+          <section style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 16 }}>
+            <HorizontalBarList
+              title="Anomalies by Site"
+              subtitle="Detected electrical anomalies across portfolio"
+              maxValue={15}
+              unit=" alerts"
+              items={[
+                { label: vertical.siteName.split('—')[0].trim(), value: 13, color: '#0d9488' },
+                { label: 'DS-CHE-02 • Assembly Plant', value: 6, color: '#14b8a6' },
+                { label: 'DS-MUM-03 • Hospitality Tower', value: 4, color: '#2563eb' },
+                { label: 'DS-HYD-04 • Healthcare Wing', value: 2, color: '#16a34a' },
+              ]}
+            />
+            <DonutChart
+              title="Impact Level Distribution"
+              subtitle="Operational & equipment risk classification"
+              centerValue="13"
+              centerLabel="Events"
+              segments={[
+                { label: 'Performance Impact', value: 6, color: '#8b5cf6' },
+                { label: 'Minor Impact', value: 3, color: '#a855f7' },
+                { label: 'Operational Impact', value: 3, color: '#6366f1' },
+                { label: 'Equipment Damage Risk', value: 1, color: '#dc2626' },
               ]}
             />
           </section>
@@ -944,6 +980,107 @@ export default function EnergyIntelligenceView({
             </div>
           </section>
 
+          {(() => {
+            const totalMeterKwh = ENERGY_METERS_DETAILED.reduce((s, m) => s + Math.round(m.kwh * scaleFactor), 0);
+            const totalCostInr = Math.round(totalMeterKwh * unitPrice);
+            const projectedMonthlyInr = Math.round(totalCostInr * 4.2);
+            const avgPfVal = (ENERGY_METERS_DETAILED.reduce((s, m) => s + m.pf, 0) / ENERGY_METERS_DETAILED.length).toFixed(3);
+            const pfPenaltyInr = Math.round(ENERGY_METERS_DETAILED.filter((m) => m.pf < 0.95).length * 480 * priceScale);
+            const savingsPotentialInr = Math.round(totalCostInr * 0.085);
+
+            return (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12 }}>
+                  {[
+                    { title: 'Total Devices', val: String(ENERGY_METERS_DETAILED.length), sub: 'Across all feeders', color: '#0284c7', bg: '#e0f2fe', icon: <Zap size={15} color="#0284c7" /> },
+                    { title: 'Total Cost', val: `₹${totalCostInr.toLocaleString('en-IN')}`, sub: 'For analyzed period', color: '#16a34a', bg: '#dcfce7', icon: <IndianRupee size={15} color="#16a34a" /> },
+                    { title: 'Projected Monthly', val: `₹${(projectedMonthlyInr / 100000).toFixed(2)}L`, sub: 'Estimated monthly cost', color: '#7c3aed', bg: '#ede9fe', icon: <BarChart3 size={15} color="#7c3aed" /> },
+                    { title: 'Avg Power Factor', val: avgPfVal, sub: 'Fleet average', color: '#16a34a', bg: '#dcfce7', icon: <Gauge size={15} color="#16a34a" /> },
+                    { title: 'PF Penalties', val: `₹${pfPenaltyInr.toLocaleString('en-IN')}`, sub: pfPenaltyInr > 0 ? 'Low PF surcharge' : 'No penalties', color: pfPenaltyInr > 0 ? '#d97706' : '#16a34a', bg: pfPenaltyInr > 0 ? '#fef3c7' : '#dcfce7', icon: <ShieldAlert size={15} color={pfPenaltyInr > 0 ? '#d97706' : '#16a34a'} /> },
+                    { title: 'Savings Potential', val: `₹${savingsPotentialInr.toLocaleString('en-IN')}`, sub: 'Est. savings available', color: '#16a34a', bg: '#dcfce7', icon: <CheckCircle2 size={15} color="#16a34a" /> },
+                  ].map((k) => (
+                    <section key={k.title} className="section-card" style={{ marginBottom: 0, padding: '14px 15px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                        <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'grid', placeItems: 'center' }}>
+                          {k.icon}
+                        </div>
+                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{k.title}</span>
+                      </div>
+                      <div className="mono" style={{ fontSize: 19, fontWeight: 800, color: k.color }}>{k.val}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{k.sub}</div>
+                    </section>
+                  ))}
+                </div>
+
+                <section className="analytics-3col">
+                  <DonutChart
+                    title="Cost Breakdown"
+                    subtitle="Energy, Demand & PF Penalty split"
+                    centerValue={`₹${(totalCostInr / 1000).toFixed(0)}k`}
+                    centerLabel="Total"
+                    segments={[
+                      { label: 'Energy Cost', value: 84, color: '#2563eb' },
+                      { label: 'Demand Cost', value: 14, color: '#f97316' },
+                      { label: 'PF Penalties', value: 2, color: '#dc2626' },
+                    ]}
+                  />
+                  <DonutChart
+                    title="Savings Opportunities"
+                    subtitle="PF correction & peak demand shaving"
+                    centerValue="8.5%"
+                    centerLabel="Saveable"
+                    segments={[
+                      { label: 'PF Savings', value: 3, color: '#16a34a' },
+                      { label: 'Demand Savings', value: 6, color: '#06b6d4' },
+                      { label: 'Remaining Cost', value: 91, color: '#94a3b8' },
+                    ]}
+                  />
+                  <HorizontalBarList
+                    title="Top Devices by Cost"
+                    subtitle={`Total Cost (₹ at ₹${unitPrice}/kWh)`}
+                    maxValue={Math.max(...ENERGY_METERS_DETAILED.map((m) => Math.round(m.kwh * scaleFactor * unitPrice)), 1000)}
+                    items={[...ENERGY_METERS_DETAILED]
+                      .sort((a, b) => b.kwh - a.kwh)
+                      .slice(0, 6)
+                      .map((m) => {
+                        const cost = Math.round(m.kwh * scaleFactor * unitPrice);
+                        return {
+                          label: `${m.id} • ${m.name}`,
+                          value: cost,
+                          displayValue: `₹${cost.toLocaleString('en-IN')}`,
+                          color: '#dc2626',
+                        };
+                      })}
+                  />
+                </section>
+
+                <section style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 16 }}>
+                  <HorizontalBarList
+                    title="Cost by Site"
+                    subtitle="Estimated electricity spend across facilities"
+                    maxValue={totalCostInr * 1.2 || 10000}
+                    items={[
+                      { label: vertical.siteName.split('—')[0].trim(), value: totalCostInr, displayValue: `₹${totalCostInr.toLocaleString('en-IN')}`, color: '#0d9488' },
+                      { label: 'DS-CHE-02 • Assembly Plant', value: Math.round(totalCostInr * 0.88), displayValue: `₹${Math.round(totalCostInr * 0.88).toLocaleString('en-IN')}`, color: '#14b8a6' },
+                      { label: 'DS-MUM-03 • Hospitality Tower', value: Math.round(totalCostInr * 0.64), displayValue: `₹${Math.round(totalCostInr * 0.64).toLocaleString('en-IN')}`, color: '#2563eb' },
+                      { label: 'DS-HYD-04 • Healthcare Wing', value: Math.round(totalCostInr * 0.52), displayValue: `₹${Math.round(totalCostInr * 0.52).toLocaleString('en-IN')}`, color: '#16a34a' },
+                    ]}
+                  />
+                  <DonutChart
+                    title="Power Factor Distribution"
+                    subtitle="Meters meeting ≥ 0.95 PF"
+                    centerValue={avgPfVal}
+                    centerLabel="Avg PF"
+                    segments={[
+                      { label: 'Excellent (≥0.95)', value: ENERGY_METERS_DETAILED.filter((m) => m.pf >= 0.95).length, color: '#16a34a' },
+                      { label: 'Needs Correction (<0.95)', value: ENERGY_METERS_DETAILED.filter((m) => m.pf < 0.95).length, color: '#dc2626' },
+                    ]}
+                  />
+                </section>
+              </>
+            );
+          })()}
+
           <section className="ops-grid">
           <div className="section-card">
             <div className="section-header">
@@ -1113,6 +1250,1318 @@ export default function EnergyIntelligenceView({
           </div>
         </section>
       )}
+
+      {/* SUB-PAGE 6: POWER PEAK DEMAND ANALYSIS (NexRev Screenshot 14.11.44) */}
+      {subTab === 'peak-demand' && (() => {
+        const peakRows = ENERGY_METERS_DETAILED.map((m, idx) => {
+          const peakKw = Number((m.kw * 1.18).toFixed(1));
+          const avgDailyPeak = Number((m.kw * 1.06).toFixed(2));
+          const avgDailyAvg = Number((m.kw * 0.68).toFixed(2));
+          const loadFactor = Number(((avgDailyAvg / peakKw) * 100).toFixed(2));
+          const peakCat = peakKw > 150 ? 'High' : peakKw > 60 ? 'Moderate' : 'Low';
+          const lfCat = loadFactor >= 65 ? 'Good' : loadFactor >= 50 ? 'Fair' : 'Poor';
+          return {
+            id: m.id,
+            siteName: vertical.siteName,
+            deviceName: `${m.id} • ${m.name}`,
+            peakKw,
+            avgDailyPeak,
+            avgDailyAvg,
+            peakDate: ['28/12/2026', '27/12/2026', '26/12/2026'][idx % 3],
+            loadFactor,
+            peakCat,
+            lfCat,
+          };
+        });
+        const highestPeak = Math.max(...peakRows.map((r) => r.peakKw));
+        const avgDailyPeakAll = (peakRows.reduce((s, r) => s + r.avgDailyPeak, 0) / peakRows.length).toFixed(1);
+        const avgDailyAvgAll = (peakRows.reduce((s, r) => s + r.avgDailyAvg, 0) / peakRows.length).toFixed(1);
+        const avgLf = (peakRows.reduce((s, r) => s + r.loadFactor, 0) / peakRows.length).toFixed(1);
+        const highPeakAlerts = peakRows.filter((r) => r.peakCat === 'High').length;
+
+        const handleExportCsv = () => {
+          const headers = ['Site Name', 'Device Name', 'Peak Demand (kW)', 'Avg Daily Peak (kW)', 'Avg Daily Avg (kW)', 'Peak Date', 'Load Factor (%)', 'Peak Category', 'Load Factor Cat.'];
+          const csv = [
+            headers.join(','),
+            ...peakRows.map((r) =>
+              [r.siteName, r.deviceName, r.peakKw, r.avgDailyPeak, r.avgDailyAvg, r.peakDate, r.loadFactor, r.peakCat, r.lfCat].join(',')
+            ),
+          ].join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'peak-demand-analysis.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        return (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12 }}>
+              {[
+                { title: 'Total Devices', val: String(peakRows.length), sub: vertical.siteName, color: '#0284c7', bg: '#e0f2fe', icon: <Zap size={15} color="#0284c7" /> },
+                { title: 'Highest Peak', val: `${highestPeak}`, sub: 'kW peak demand', color: '#dc2626', bg: '#fee2e2', icon: <BarChart3 size={15} color="#dc2626" /> },
+                { title: 'Avg Daily Peak', val: avgDailyPeakAll, sub: 'kW average', color: '#2563eb', bg: '#dbeafe', icon: <Activity size={15} color="#2563eb" /> },
+                { title: 'Avg Daily Avg', val: avgDailyAvgAll, sub: 'kW average', color: '#16a34a', bg: '#dcfce7', icon: <Gauge size={15} color="#16a34a" /> },
+                { title: 'Avg Load Factor', val: `${avgLf}%`, sub: 'Fleet average', color: '#dc2626', bg: '#fee2e2', icon: <Cpu size={15} color="#dc2626" /> },
+                { title: 'High Peak Alerts', val: String(highPeakAlerts), sub: highPeakAlerts ? 'Meters > 150 kW' : 'All within limits', color: highPeakAlerts ? '#d97706' : '#16a34a', bg: highPeakAlerts ? '#fef3c7' : '#dcfce7', icon: <ShieldAlert size={15} color={highPeakAlerts ? '#d97706' : '#16a34a'} /> },
+              ].map((k) => (
+                <section key={k.title} className="section-card" style={{ marginBottom: 0, padding: '14px 15px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'grid', placeItems: 'center' }}>
+                      {k.icon}
+                    </div>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{k.title}</span>
+                  </div>
+                  <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.val}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {k.sub}
+                  </div>
+                </section>
+              ))}
+            </div>
+
+            <section className="analytics-3col">
+              <DonutChart
+                title="Peak Category Distribution"
+                subtitle="Meters by peak demand tier"
+                centerValue={String(peakRows.length)}
+                centerLabel="Meters"
+                segments={[
+                  { label: 'Low', value: peakRows.filter((r) => r.peakCat === 'Low').length, color: '#16a34a' },
+                  { label: 'Moderate', value: peakRows.filter((r) => r.peakCat === 'Moderate').length, color: '#eab308' },
+                  { label: 'High', value: peakRows.filter((r) => r.peakCat === 'High').length, color: '#dc2626' },
+                ]}
+              />
+              <DonutChart
+                title="Load Factor Category"
+                subtitle="Average vs peak utilization"
+                centerValue={`${avgLf}%`}
+                centerLabel="Load Factor"
+                segments={[
+                  { label: 'Good (≥65%)', value: peakRows.filter((r) => r.lfCat === 'Good').length, color: '#16a34a' },
+                  { label: 'Fair (50–64%)', value: peakRows.filter((r) => r.lfCat === 'Fair').length, color: '#eab308' },
+                  { label: 'Poor (<50%)', value: peakRows.filter((r) => r.lfCat === 'Poor').length, color: '#dc2626' },
+                ]}
+              />
+              <HorizontalBarList
+                title="Top Devices by Peak Demand"
+                subtitle="Peak Demand (kW)"
+                maxValue={highestPeak || 100}
+                unit=" kW"
+                items={[...peakRows]
+                  .sort((a, b) => b.peakKw - a.peakKw)
+                  .slice(0, 6)
+                  .map((r) => ({
+                    label: r.deviceName,
+                    value: r.peakKw,
+                    color: r.peakCat === 'High' ? '#dc2626' : r.peakCat === 'Moderate' ? '#f97316' : '#16a34a',
+                  }))}
+              />
+            </section>
+
+            <section className="section-card">
+              <div className="section-header" style={{ marginBottom: 14 }}>
+                <div>
+                  <div className="section-eyebrow">POWER PEAK DEMAND ANALYSIS</div>
+                  <h2 className="section-title" style={{ marginBottom: 0 }}>Peak Demand Analysis</h2>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div className="filter-tabs">
+                    {['Table', 'Peak', 'Load Factor', 'Stability'].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`filter-tab ${peakTableMode === m ? 'active' : ''}`}
+                        onClick={() => setPeakTableMode(m)}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="btn btn-outline" onClick={handleExportCsv}>
+                    <Download size={13} /> Export CSV
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>ACTION</th>
+                      <th>SITE NAME</th>
+                      <th>DEVICE NAME</th>
+                      <th>PEAK DEMAND (KW)</th>
+                      <th>AVG DAILY PEAK (KW)</th>
+                      <th>AVG DAILY AVG (KW)</th>
+                      <th>PEAK DATE</th>
+                      <th>LOAD FACTOR (%)</th>
+                      <th>PEAK CATEGORY</th>
+                      <th>LOAD FACTOR CAT.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {peakRows.map((r) => (
+                      <tr key={r.id}>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ padding: '4px 8px' }}
+                            title="Inspect meter"
+                            onClick={() => setSubTab('metering')}
+                          >
+                            <Eye size={13} />
+                          </button>
+                        </td>
+                        <td>{r.siteName.split('—')[0].trim()}</td>
+                        <td style={{ fontWeight: 700 }}>{r.deviceName}</td>
+                        <td className="mono" style={{ fontWeight: 700 }}>{r.peakKw}</td>
+                        <td className="mono">{r.avgDailyPeak}</td>
+                        <td className="mono">{r.avgDailyAvg}</td>
+                        <td className="mono">{r.peakDate}</td>
+                        <td className="mono">{r.loadFactor}</td>
+                        <td>
+                          <span className={`status-badge ${r.peakCat === 'High' ? 'warn' : 'online'}`}>
+                            {r.peakCat}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`status-badge ${r.lfCat === 'Poor' ? 'warn' : 'online'}`}>
+                            {r.lfCat}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        );
+      })()}
+
+      {/* SUB-PAGE 7: PHASE BALANCE ANALYSIS (NexRev Screenshot 14.12.21) */}
+      {subTab === 'phase-balance' && (() => {
+        const phaseRows = ENERGY_METERS_DETAILED.map((m) => {
+          const totalA = (m.l1A || 0) + (m.l2A || 0) + (m.l3A || 0) || 1;
+          const pA = Number((((m.l1A || 0) / totalA) * 100).toFixed(1));
+          const pB = Number((((m.l2A || 0) / totalA) * 100).toFixed(1));
+          const pC = Number((100 - pA - pB).toFixed(1));
+          const maxP = Math.max(pA, pB, pC);
+          const minP = Math.min(pA, pB, pC);
+          const loadDiff = Number((maxP - minP).toFixed(1));
+          const avgImb = Number(((loadDiff / 33.3) * 10).toFixed(1));
+          const dominant = pA >= pB && pA >= pC ? 'Phase A' : pB >= pC ? 'Phase B' : 'Phase C';
+          const quality = avgImb <= 2.0 ? 'Good' : avgImb <= 5.0 ? 'Fair' : 'Poor';
+          const nema = avgImb <= 2.0 ? 'Compliant' : avgImb <= 5.0 ? 'Marginal' : 'Non-Compliant';
+          return {
+            id: m.id,
+            siteName: vertical.siteName.split('—')[0].trim(),
+            deviceName: `${m.id} • ${m.name}`,
+            pA,
+            pB,
+            pC,
+            avgImb,
+            loadDiff,
+            dominant,
+            quality,
+            nema,
+          };
+        });
+
+        const avgImbAll = (phaseRows.reduce((s, r) => s + r.avgImb, 0) / phaseRows.length).toFixed(1);
+        const maxImbAll = Math.max(...phaseRows.map((r) => r.avgImb)).toFixed(1);
+        const avgDiffAll = (phaseRows.reduce((s, r) => s + r.loadDiff, 0) / phaseRows.length).toFixed(1);
+        const compliantCount = phaseRows.filter((r) => r.nema === 'Compliant').length;
+        const compliancePct = Math.round((compliantCount / phaseRows.length) * 100);
+        const alertCount = phaseRows.filter((r) => r.avgImb > 5.0).length;
+
+        const handleExportPhaseCsv = () => {
+          const headers = ['Site Name', 'Device Name', 'Phase A %', 'Phase B %', 'Phase C %', 'Avg Imbalance %', 'Load Diff %', 'Dominant', 'Balance Quality', 'NEMA'];
+          const csv = [
+            headers.join(','),
+            ...phaseRows.map((r) =>
+              [r.siteName, r.deviceName, r.pA, r.pB, r.pC, r.avgImb, r.loadDiff, r.dominant, r.quality, r.nema].join(',')
+            ),
+          ].join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'phase-balance-analysis.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        return (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12 }}>
+              {[
+                { title: 'Total Devices', val: String(phaseRows.length), sub: vertical.siteName.split('—')[0].trim(), color: '#0284c7', bg: '#e0f2fe', icon: <Zap size={15} color="#0284c7" /> },
+                { title: 'Avg Imbalance', val: `${avgImbAll}%`, sub: 'Fleet average', color: '#d97706', bg: '#fef3c7', icon: <Gauge size={15} color="#d97706" /> },
+                { title: 'Max Imbalance', val: `${maxImbAll}%`, sub: 'Worst device', color: '#dc2626', bg: '#fee2e2', icon: <BarChart3 size={15} color="#dc2626" /> },
+                { title: 'Avg Load Diff', val: `${avgDiffAll}%`, sub: 'Phase differential', color: '#eab308', bg: '#fef9c3', icon: <Activity size={15} color="#ca8a04" /> },
+                { title: 'NEMA Compliance', val: `${compliancePct}%`, sub: `${compliantCount}/${phaseRows.length} compliant`, color: compliancePct >= 70 ? '#16a34a' : '#dc2626', bg: compliancePct >= 70 ? '#dcfce7' : '#fee2e2', icon: <Cpu size={15} color={compliancePct >= 70 ? '#16a34a' : '#dc2626'} /> },
+                { title: 'Balance Alerts', val: String(alertCount), sub: alertCount ? 'Imbalance > 5%' : 'All balanced', color: alertCount ? '#dc2626' : '#16a34a', bg: alertCount ? '#fee2e2' : '#dcfce7', icon: <ShieldAlert size={15} color={alertCount ? '#dc2626' : '#16a34a'} /> },
+              ].map((k) => (
+                <section key={k.title} className="section-card" style={{ marginBottom: 0, padding: '14px 15px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'grid', placeItems: 'center' }}>
+                      {k.icon}
+                    </div>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{k.title}</span>
+                  </div>
+                  <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.val}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{k.sub}</div>
+                </section>
+              ))}
+            </div>
+
+            <section className="analytics-3col">
+              <DonutChart
+                title="Balance Quality Distribution"
+                subtitle="Three-phase balance rating"
+                centerValue={String(phaseRows.length)}
+                centerLabel="Meters"
+                segments={[
+                  { label: 'Good (≤2%)', value: phaseRows.filter((r) => r.quality === 'Good').length, color: '#16a34a' },
+                  { label: 'Fair (2–5%)', value: phaseRows.filter((r) => r.quality === 'Fair').length, color: '#eab308' },
+                  { label: 'Poor (>5%)', value: phaseRows.filter((r) => r.quality === 'Poor').length, color: '#dc2626' },
+                ]}
+              />
+              <DonutChart
+                title="NEMA Compliance"
+                subtitle="NEMA MG-1 phase balance limit"
+                centerValue={`${compliancePct}%`}
+                centerLabel="Compliant"
+                segments={[
+                  { label: 'Compliant', value: compliantCount, color: '#16a34a' },
+                  { label: 'Marginal', value: phaseRows.filter((r) => r.nema === 'Marginal').length, color: '#eab308' },
+                  { label: 'Non-Compliant', value: phaseRows.filter((r) => r.nema === 'Non-Compliant').length, color: '#dc2626' },
+                ]}
+              />
+              <HorizontalBarList
+                title="Top Devices by Imbalance"
+                subtitle="Avg Imbalance (%)"
+                maxValue={Math.max(Number(maxImbAll), 10)}
+                unit="%"
+                items={[...phaseRows]
+                  .sort((a, b) => b.avgImb - a.avgImb)
+                  .slice(0, 6)
+                  .map((r) => ({
+                    label: r.deviceName,
+                    value: r.avgImb,
+                    color: r.avgImb > 5 ? '#dc2626' : r.avgImb > 2 ? '#f97316' : '#16a34a',
+                  }))}
+              />
+            </section>
+
+            <section className="section-card">
+              <div className="section-header" style={{ marginBottom: 14 }}>
+                <div>
+                  <div className="section-eyebrow">THREE-PHASE POWER BALANCE</div>
+                  <h2 className="section-title" style={{ marginBottom: 0 }}>Phase Balance Analysis</h2>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div className="filter-tabs">
+                    {['Table', 'Quality'].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`filter-tab ${phaseTableMode === m ? 'active' : ''}`}
+                        onClick={() => setPhaseTableMode(m)}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="btn btn-outline" onClick={handleExportPhaseCsv}>
+                    <Download size={13} /> Export CSV
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>ACTION</th>
+                      <th>SITE NAME</th>
+                      <th>DEVICE NAME</th>
+                      <th>PHASE A %</th>
+                      <th>PHASE B %</th>
+                      <th>PHASE C %</th>
+                      <th>AVG IMBALANCE</th>
+                      <th>LOAD DIFF %</th>
+                      <th>DOMINANT</th>
+                      <th>BALANCE QUALITY</th>
+                      <th>NEMA</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {phaseRows.map((r) => (
+                      <tr key={r.id}>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ padding: '4px 8px' }}
+                            title="Inspect 3-phase meter"
+                            onClick={() => setSubTab('metering')}
+                          >
+                            <Eye size={13} />
+                          </button>
+                        </td>
+                        <td>{r.siteName}</td>
+                        <td style={{ fontWeight: 700 }}>{r.deviceName}</td>
+                        <td className="mono">{r.pA}%</td>
+                        <td className="mono">{r.pB}%</td>
+                        <td className="mono">{r.pC}%</td>
+                        <td className="mono" style={{ fontWeight: 700 }}>{r.avgImb}%</td>
+                        <td className="mono">{r.loadDiff}%</td>
+                        <td>
+                          <span className="status-badge" style={{ background: '#eff6ff', color: '#1d4ed8', borderColor: '#bfdbfe' }}>
+                            {r.dominant}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`status-badge ${r.quality === 'Poor' ? 'warn' : 'online'}`}>
+                            {r.quality}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`status-badge ${r.nema === 'Non-Compliant' ? 'warn' : 'online'}`}>
+                            {r.nema}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        );
+      })()}
+
+      {/* SUB-PAGE 8: POWER QUALITY ANALYSIS (NexRev Screenshot 14.13.11) */}
+      {subTab === 'power-quality' && (() => {
+        const pqRows = ENERGY_METERS_DETAILED.map((m) => {
+          const score = Math.min(99, Math.max(62, Math.round(m.pf * 96 - (m.status === 'Anomaly' ? 14 : 0))));
+          const compliant = m.pf >= 0.95 && m.status !== 'Anomaly';
+          return {
+            id: m.id,
+            name: `${m.id} • ${m.name}`,
+            pf: m.pf,
+            score,
+            compliant,
+          };
+        });
+        const avgScore = Math.round(pqRows.reduce((s, r) => s + r.score, 0) / pqRows.length);
+        const compliantCount = pqRows.filter((r) => r.compliant).length;
+        const compliancePct = ((compliantCount / pqRows.length) * 100).toFixed(1);
+        const avgPf = (pqRows.reduce((s, r) => s + r.pf, 0) / pqRows.length).toFixed(3);
+        const flaggedCount = pqRows.filter((r) => !r.compliant).length;
+
+        return (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12 }}>
+              {[
+                { title: 'Total Devices', val: String(pqRows.length), sub: 'Analyzed', color: '#0284c7', bg: '#e0f2fe', icon: <BarChart3 size={15} color="#0284c7" /> },
+                { title: 'Avg Quality Score', val: String(avgScore), sub: 'Out of 100', color: '#2563eb', bg: '#dbeafe', icon: <Gauge size={15} color="#2563eb" /> },
+                { title: 'Compliance Rate', val: `${compliancePct}%`, sub: `${compliantCount} / ${pqRows.length} compliant`, color: Number(compliancePct) >= 70 ? '#16a34a' : '#dc2626', bg: Number(compliancePct) >= 70 ? '#dcfce7' : '#fee2e2', icon: <ShieldAlert size={15} color={Number(compliancePct) >= 70 ? '#16a34a' : '#dc2626'} /> },
+                { title: 'Avg Power Factor', val: avgPf, sub: 'Fleet average', color: '#16a34a', bg: '#dcfce7', icon: <Activity size={15} color="#16a34a" /> },
+                { title: 'Critical Issues', val: String(flaggedCount), sub: 'Devices flagged', color: flaggedCount > 0 ? '#dc2626' : '#16a34a', bg: flaggedCount > 0 ? '#fee2e2' : '#dcfce7', icon: <AlertCircle size={15} color={flaggedCount > 0 ? '#dc2626' : '#16a34a'} /> },
+                { title: 'Avg V Imbalance', val: '0.42%', sub: 'Line voltage', color: '#16a34a', bg: '#dcfce7', icon: <Zap size={15} color="#16a34a" /> },
+              ].map((k) => (
+                <section key={k.title} className="section-card" style={{ marginBottom: 0, padding: '14px 15px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'grid', placeItems: 'center' }}>
+                      {k.icon}
+                    </div>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{k.title}</span>
+                  </div>
+                  <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.val}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{k.sub}</div>
+                </section>
+              ))}
+            </div>
+
+            <section className="analytics-3col">
+              <DonutChart
+                title="Quality Score Distribution"
+                subtitle="Power quality index tiers"
+                centerValue={String(avgScore)}
+                centerLabel="Avg Score"
+                segments={[
+                  { label: 'Excellent (90–100)', value: pqRows.filter((r) => r.score >= 90).length, color: '#16a34a' },
+                  { label: 'Good (80–89)', value: pqRows.filter((r) => r.score >= 80 && r.score < 90).length, color: '#2563eb' },
+                  { label: 'Fair (<80)', value: pqRows.filter((r) => r.score < 80).length, color: '#eab308' },
+                ]}
+              />
+              <DonutChart
+                title="System Compliance"
+                subtitle="IEEE-519 & PF ≥ 0.95 compliance"
+                centerValue={`${compliancePct}%`}
+                centerLabel="Compliant"
+                segments={[
+                  { label: 'Compliant', value: compliantCount, color: '#16a34a' },
+                  { label: 'Non-Compliant', value: flaggedCount, color: '#dc2626' },
+                ]}
+              />
+              <HorizontalBarList
+                title="Lowest Quality Devices"
+                subtitle="Quality Score (0–100)"
+                maxValue={100}
+                items={[...pqRows]
+                  .sort((a, b) => a.score - b.score)
+                  .slice(0, 6)
+                  .map((r) => ({
+                    label: r.name,
+                    value: r.score,
+                    color: r.score < 80 ? '#dc2626' : r.score < 90 ? '#f97316' : '#16a34a',
+                  }))}
+              />
+            </section>
+
+            <section style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 16 }}>
+              <HorizontalBarList
+                title="Devices by Site"
+                subtitle="Power quality meters monitored"
+                maxValue={12}
+                unit=" meters"
+                items={[
+                  { label: vertical.siteName.split('—')[0].trim(), value: pqRows.length, color: '#0d9488' },
+                  { label: 'DS-CHE-02 • Assembly Plant', value: 8, color: '#14b8a6' },
+                  { label: 'DS-MUM-03 • Hospitality Tower', value: 6, color: '#2563eb' },
+                  { label: 'DS-HYD-04 • Healthcare Wing', value: 5, color: '#16a34a' },
+                ]}
+              />
+              <DonutChart
+                title="Maintenance Priority"
+                subtitle="Capacitor bank & harmonic review"
+                centerValue={String(pqRows.length)}
+                centerLabel="Meters"
+                segments={[
+                  { label: 'Normal', value: compliantCount, color: '#16a34a' },
+                  { label: 'High', value: flaggedCount, color: '#dc2626' },
+                ]}
+              />
+            </section>
+          </>
+        );
+      })()}
+
+      {/* SUB-PAGE 9: POWER METER PREDICTIVE MAINTENANCE ALERTS (NexRev Screenshot 14.13.35) */}
+      {subTab === 'meter-maintenance' && (() => {
+        const stressRows = ENERGY_METERS_DETAILED.map((m) => {
+          const stress = Number(
+            Math.min(0.95, Math.max(0.12, (1 - m.pf) * 5.2 + (m.status === 'Anomaly' ? 0.38 : 0.14))).toFixed(2)
+          );
+          const risk = stress >= 0.65 ? 'High' : stress >= 0.35 ? 'Moderate' : 'Low';
+          return {
+            id: m.id,
+            name: `${m.id} • ${m.name}`,
+            stress,
+            risk,
+            pf: m.pf,
+          };
+        });
+        const avgStress = (stressRows.reduce((s, r) => s + r.stress, 0) / stressRows.length).toFixed(2);
+        const highRiskCount = stressRows.filter((r) => r.risk === 'High').length;
+        const avgPf = (stressRows.reduce((s, r) => s + r.pf, 0) / stressRows.length).toFixed(3);
+
+        return (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12 }}>
+              {[
+                { title: 'Total Devices', val: String(stressRows.length), sub: 'Analyzed', color: '#0284c7', bg: '#e0f2fe', icon: <BarChart3 size={15} color="#0284c7" /> },
+                { title: 'Avg Stress Score', val: avgStress, sub: 'Fleet average (0–1)', color: '#d97706', bg: '#fef3c7', icon: <Gauge size={15} color="#d97706" /> },
+                { title: 'High Risk', val: String(highRiskCount), sub: 'Need attention', color: highRiskCount > 0 ? '#dc2626' : '#16a34a', bg: highRiskCount > 0 ? '#fee2e2' : '#dcfce7', icon: <ShieldAlert size={15} color={highRiskCount > 0 ? '#dc2626' : '#16a34a'} /> },
+                { title: 'Avg Power Factor', val: avgPf, sub: 'Fleet average', color: '#16a34a', bg: '#dcfce7', icon: <Activity size={15} color="#16a34a" /> },
+                { title: 'Comm Reliability', val: '98.4%', sub: 'Fleet average', color: '#eab308', bg: '#fef9c3', icon: <Cpu size={15} color="#ca8a04" /> },
+                { title: 'Avg Phase Imbal.', val: '3.8%', sub: 'Fleet average', color: '#dc2626', bg: '#fee2e2', icon: <Zap size={15} color="#dc2626" /> },
+              ].map((k) => (
+                <section key={k.title} className="section-card" style={{ marginBottom: 0, padding: '14px 15px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'grid', placeItems: 'center' }}>
+                      {k.icon}
+                    </div>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{k.title}</span>
+                  </div>
+                  <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.val}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{k.sub}</div>
+                </section>
+              ))}
+            </div>
+
+            <section className="analytics-3col">
+              <DonutChart
+                title="Maintenance Risk"
+                subtitle="Breaker & feeder stress classification"
+                centerValue={String(stressRows.length)}
+                centerLabel="Meters"
+                segments={[
+                  { label: 'Low', value: stressRows.filter((r) => r.risk === 'Low').length, color: '#16a34a' },
+                  { label: 'Moderate', value: stressRows.filter((r) => r.risk === 'Moderate').length, color: '#eab308' },
+                  { label: 'High', value: highRiskCount, color: '#dc2626' },
+                ]}
+              />
+              <DonutChart
+                title="Voltage Stability"
+                subtitle="Line voltage sag/swell stability"
+                centerValue="91%"
+                centerLabel="Excellent"
+                segments={[
+                  { label: 'Excellent', value: 8, color: '#16a34a' },
+                  { label: 'Good', value: 2, color: '#2563eb' },
+                  { label: 'Fluctuating', value: 1, color: '#f97316' },
+                ]}
+              />
+              <HorizontalBarList
+                title="Highest Stress Devices"
+                subtitle="Stress Score (0.0 – 1.0)"
+                maxValue={1}
+                items={[...stressRows]
+                  .sort((a, b) => b.stress - a.stress)
+                  .slice(0, 6)
+                  .map((r) => ({
+                    label: r.name,
+                    value: r.stress,
+                    displayValue: r.stress.toFixed(2),
+                    color: r.risk === 'High' ? '#dc2626' : r.risk === 'Moderate' ? '#f97316' : '#16a34a',
+                  }))}
+              />
+            </section>
+
+            <section style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 16 }}>
+              <HorizontalBarList
+                title="Devices by Site"
+                subtitle="Monitored electrical feeders"
+                maxValue={12}
+                unit=" meters"
+                items={[
+                  { label: vertical.siteName.split('—')[0].trim(), value: stressRows.length, color: '#0d9488' },
+                  { label: 'DS-CHE-02 • Assembly Plant', value: 8, color: '#14b8a6' },
+                  { label: 'DS-MUM-03 • Hospitality Tower', value: 6, color: '#2563eb' },
+                  { label: 'DS-HYD-04 • Healthcare Wing', value: 5, color: '#16a34a' },
+                ]}
+              />
+              <DonutChart
+                title="Load Stability"
+                subtitle="Feeder load variance profile"
+                centerValue="11"
+                centerLabel="Feeders"
+                segments={[
+                  { label: 'Stable', value: 6, color: '#16a34a' },
+                  { label: 'Variable', value: 4, color: '#f97316' },
+                  { label: 'Volatile', value: 1, color: '#dc2626' },
+                ]}
+              />
+            </section>
+          </>
+        );
+      })()}
+
+      {/* SUB-PAGE 10: ENERGY CONSUMPTION BREAKDOWN (NexRev Screenshots 14.16.05 & 14.16.20) */}
+      {subTab === 'energy-consumption' && (() => {
+        const totalKwhAll = ENERGY_METERS_DETAILED.reduce((s, m) => s + Math.round(m.kwh * scaleFactor), 0);
+        const avgDailyPerDev = Math.round(totalKwhAll / ENERGY_METERS_DETAILED.length);
+        const maxMeterKw = Math.max(...ENERGY_METERS_DETAILED.map((m) => Math.round(m.kw * scaleFactor * 1.15)));
+        const poorEffCount = ENERGY_METERS_DETAILED.filter((m) => m.pf < 0.94 || m.status === 'Anomaly').length;
+        const phaseTotals = ENERGY_METERS_DETAILED.reduce(
+          (acc, m) => ({
+            a: acc.a + (m.l1A || 0),
+            b: acc.b + (m.l2A || 0),
+            c: acc.c + (m.l3A || 0),
+          }),
+          { a: 0, b: 0, c: 0 }
+        );
+        const phaseSum = phaseTotals.a + phaseTotals.b + phaseTotals.c || 1;
+        const phasePctA = Math.round((phaseTotals.a / phaseSum) * 100);
+        const phasePctB = Math.round((phaseTotals.b / phaseSum) * 100);
+        const phasePctC = Math.max(0, 100 - phasePctA - phasePctB);
+
+        return (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12 }}>
+              {[
+                { title: 'Power Meters', val: String(ENERGY_METERS_DETAILED.length), sub: 'Monitored devices', color: '#0d9488', bg: '#ccfbf1', icon: <Zap size={15} color="#0d9488" /> },
+                { title: 'Total Energy', val: `${(totalKwhAll / 1000).toFixed(1)}k`, sub: 'kWh consumed', color: '#2563eb', bg: '#dbeafe', icon: <BarChart3 size={15} color="#2563eb" /> },
+                { title: 'Avg Daily', val: `${avgDailyPerDev}`, sub: 'kWh per device', color: '#7c3aed', bg: '#ede9fe', icon: <Activity size={15} color="#7c3aed" /> },
+                { title: 'Peak Power', val: `${maxMeterKw}`, sub: 'kW max demand', color: '#ea580c', bg: '#ffedd5', icon: <Gauge size={15} color="#ea580c" /> },
+                { title: 'Avg Load Factor', val: '62.4%', sub: 'Fleet average', color: '#dc2626', bg: '#fee2e2', icon: <Cpu size={15} color="#dc2626" /> },
+                { title: 'Avg Imbalance', val: '2.2%', sub: 'Phase imbalance', color: '#d97706', bg: '#fef3c7', icon: <ShieldAlert size={15} color="#d97706" /> },
+              ].map((k) => (
+                <section key={k.title} className="section-card" style={{ marginBottom: 0, padding: '14px 15px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'grid', placeItems: 'center' }}>
+                      {k.icon}
+                    </div>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{k.title}</span>
+                  </div>
+                  <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.val}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{k.sub}</div>
+                </section>
+              ))}
+            </div>
+
+            <section className="analytics-3col">
+              <DonutChart
+                title="Operational Efficiency"
+                subtitle="Meter power factor & load efficiency"
+                centerValue={`${ENERGY_METERS_DETAILED.length}`}
+                centerLabel="Meters"
+                segments={[
+                  { label: 'Excellent', value: ENERGY_METERS_DETAILED.filter((m) => m.pf >= 0.96 && m.status !== 'Anomaly').length, color: '#16a34a' },
+                  { label: 'Good', value: ENERGY_METERS_DETAILED.filter((m) => m.pf >= 0.94 && m.pf < 0.96 && m.status !== 'Anomaly').length, color: '#2563eb' },
+                  { label: 'Needs Improvement', value: poorEffCount, color: '#dc2626' },
+                ]}
+              />
+              <DonutChart
+                title="Load Balance Quality"
+                subtitle="3-phase distribution health"
+                centerValue="82%"
+                centerLabel="Balanced"
+                segments={[
+                  { label: 'Excellent', value: 7, color: '#16a34a' },
+                  { label: 'Fair', value: 3, color: '#eab308' },
+                  { label: 'Poor', value: 1, color: '#dc2626' },
+                ]}
+              />
+              <DonutChart
+                title="Phase Energy Distribution"
+                subtitle="Share across L1, L2, L3 phases"
+                centerValue="3-Ph"
+                centerLabel="Balanced"
+                segments={[
+                  { label: 'Phase A (L1)', value: phasePctA, color: '#2563eb' },
+                  { label: 'Phase B (L2)', value: phasePctB, color: '#f97316' },
+                  { label: 'Phase C (L3)', value: phasePctC, color: '#16a34a' },
+                ]}
+              />
+            </section>
+
+            <section style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }}>
+              <HorizontalBarList
+                title="Top Devices by Total Energy"
+                subtitle="Cumulative kWh consumed"
+                maxValue={Math.max(...ENERGY_METERS_DETAILED.map((m) => Math.round(m.kwh * scaleFactor)), 100)}
+                unit=" kWh"
+                items={[...ENERGY_METERS_DETAILED]
+                  .sort((a, b) => b.kwh - a.kwh)
+                  .slice(0, 6)
+                  .map((m) => ({
+                    label: `${m.id} • ${m.name}`,
+                    value: Math.round(m.kwh * scaleFactor),
+                    color: '#2563eb',
+                  }))}
+              />
+              <HorizontalBarList
+                title="Top Devices by Phase Imbalance"
+                subtitle="Phase current spread (%)"
+                maxValue={10}
+                unit="%"
+                items={ENERGY_METERS_DETAILED.slice(0, 6).map((m) => {
+                  const arr = [m.l1A || 0, m.l2A || 0, m.l3A || 0];
+                  const spread = Number((((Math.max(...arr) - Math.min(...arr)) / Math.max(Math.max(...arr), 1)) * 10).toFixed(1));
+                  return {
+                    label: `${m.id} • ${m.name}`,
+                    value: spread,
+                    color: spread > 4 ? '#dc2626' : spread > 2 ? '#f97316' : '#16a34a',
+                  };
+                })}
+              />
+            </section>
+          </>
+        );
+      })()}
+
+      {/* SUB-PAGE 11: POWER METER CONSUMPTION TRENDS (NexRev Screenshot 14.17.01) */}
+      {subTab === 'consumption-trends' && (() => {
+        const filteredTrendMeters = ENERGY_METERS_DETAILED.filter((m) => {
+          const q = trendMeterSearch.trim().toLowerCase();
+          return !q || m.id.toLowerCase().includes(q) || m.name.toLowerCase().includes(q);
+        });
+        const activeTrendMeters = ENERGY_METERS_DETAILED.filter((m) => trendMeterIds.includes(m.id));
+        const avgKw = activeTrendMeters.length
+          ? (activeTrendMeters.reduce((s, m) => s + m.kw * scaleFactor, 0) / activeTrendMeters.length).toFixed(1)
+          : '—';
+        const peakKw = activeTrendMeters.length
+          ? Math.max(...activeTrendMeters.map((m) => Math.round(m.kw * scaleFactor * 1.18)))
+          : '—';
+        const avgV = activeTrendMeters.length
+          ? (activeTrendMeters.reduce((s, m) => s + (m.phases?.l1V || 415), 0) / activeTrendMeters.length).toFixed(1)
+          : '—';
+        const avgA = activeTrendMeters.length
+          ? (activeTrendMeters.reduce((s, m) => s + ((m.l1A + m.l2A + m.l3A) / 3), 0) / activeTrendMeters.length).toFixed(1)
+          : '—';
+        const avgPf = activeTrendMeters.length
+          ? (activeTrendMeters.reduce((s, m) => s + m.pf, 0) / activeTrendMeters.length).toFixed(3)
+          : '—';
+
+        return (
+          <>
+            <section className="section-card">
+              <div className="section-header" style={{ marginBottom: 12 }}>
+                <div>
+                  <div className="section-eyebrow">POWER METER CONSUMPTION TRENDS</div>
+                  <h2 className="section-title" style={{ marginBottom: 0 }}>
+                    Device Selection ({trendMeterIds.length} of {ENERGY_METERS_DETAILED.length})
+                  </h2>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setTrendMeterIds(ENERGY_METERS_DETAILED.map((m) => m.id))}
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setTrendMeterIds([])}
+                  >
+                    Clear All
+                  </button>
+                </div>
+              </div>
+
+              {trendMeterIds.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                  {trendMeterIds.map((id) => (
+                    <span
+                      key={id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        background: '#ecfdf5',
+                        border: '1px solid #bbf7d0',
+                        color: '#15803d',
+                        fontSize: 12,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {id}
+                      <button
+                        type="button"
+                        onClick={() => setTrendMeterIds((prev) => prev.filter((x) => x !== id))}
+                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#15803d', fontWeight: 800, padding: 0 }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="search-input-wrap" style={{ width: '100%', marginBottom: 10 }}>
+                <Search size={14} className="search-icon" />
+                <input
+                  type="text"
+                  className="search-input"
+                  style={{ width: '100%' }}
+                  value={trendMeterSearch}
+                  onChange={(e) => setTrendMeterSearch(e.target.value)}
+                  placeholder="Search devices..."
+                />
+              </div>
+
+              <div
+                style={{
+                  maxHeight: 165,
+                  overflowY: 'auto',
+                  border: '1px solid var(--border)',
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                  background: '#f8fafc',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                {filteredTrendMeters.map((m) => {
+                  const checked = trendMeterIds.includes(m.id);
+                  return (
+                    <label
+                      key={m.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                        padding: '4px 6px',
+                        borderRadius: 6,
+                        background: checked ? '#ecfdf5' : 'transparent',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setTrendMeterIds((prev) =>
+                              checked ? prev.filter((x) => x !== m.id) : [...prev, m.id]
+                            )
+                          }
+                          style={{ accentColor: '#16a34a' }}
+                        />
+                        <span className="mono" style={{ fontWeight: 700 }}>{m.id}</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>{m.name}</span>
+                      </span>
+                      <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                        {vertical.siteName.split('—')[0].trim()}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12 }}>
+              {[
+                { title: 'Avg Power', val: avgKw === '—' ? '—' : `${avgKw}`, sub: 'kW average', color: '#2563eb', bg: '#dbeafe', icon: <Zap size={15} color="#2563eb" /> },
+                { title: 'Peak Power', val: peakKw === '—' ? '—' : `${peakKw}`, sub: 'kW maximum', color: '#dc2626', bg: '#fee2e2', icon: <BarChart3 size={15} color="#dc2626" /> },
+                { title: 'Avg Voltage', val: avgV === '—' ? '—' : `${avgV} V`, sub: 'L1-L2 average', color: '#d97706', bg: '#fef3c7', icon: <Gauge size={15} color="#d97706" /> },
+                { title: 'Avg Current', val: avgA === '—' ? '—' : `${avgA} A`, sub: 'A average', color: '#7c3aed', bg: '#ede9fe', icon: <Activity size={15} color="#7c3aed" /> },
+                { title: 'Power Factor', val: avgPf, sub: 'Avg factor', color: '#16a34a', bg: '#dcfce7', icon: <Cpu size={15} color="#16a34a" /> },
+                { title: 'Data Points', val: (activeTrendMeters.length * 6287).toLocaleString(), sub: `${activeTrendMeters.length} device(s)`, color: '#0d9488', bg: '#ccfbf1', icon: <ShieldAlert size={15} color="#0d9488" /> },
+              ].map((k) => (
+                <section key={k.title} className="section-card" style={{ marginBottom: 0, padding: '14px 15px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'grid', placeItems: 'center' }}>
+                      {k.icon}
+                    </div>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{k.title}</span>
+                  </div>
+                  <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.val}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{k.sub}</div>
+                </section>
+              ))}
+            </div>
+
+            <section className="analytics-3col">
+              <DonutChart
+                title="Power Factor Quality"
+                subtitle="Intervals above 0.95 PF threshold"
+                centerValue="94%"
+                centerLabel="Excellent"
+                segments={[
+                  { label: 'Excellent (≥0.95)', value: 94, color: '#16a34a' },
+                  { label: 'Poor (<0.95)', value: 6, color: '#dc2626' },
+                ]}
+              />
+              <DonutChart
+                title="Load Range Distribution"
+                subtitle="Interval utilization bands"
+                centerValue="100%"
+                centerLabel="Intervals"
+                segments={[
+                  { label: 'Low (0–25%)', value: 42, color: '#16a34a' },
+                  { label: 'Medium (25–50%)', value: 38, color: '#2563eb' },
+                  { label: 'High (50–75%)', value: 16, color: '#f97316' },
+                  { label: 'Peak (75–100%)', value: 4, color: '#dc2626' },
+                ]}
+              />
+              <HorizontalBarList
+                title="Avg Power by Device"
+                subtitle="Average Load (kW)"
+                maxValue={Math.max(...activeTrendMeters.map((m) => Math.round(m.kw * scaleFactor)), 50)}
+                unit=" kW"
+                items={activeTrendMeters.slice(0, 6).map((m) => ({
+                  label: `${m.id} • ${m.name}`,
+                  value: Math.round(m.kw * scaleFactor),
+                  color: '#2563eb',
+                }))}
+              />
+            </section>
+          </>
+        );
+      })()}
+
+      {/* SUB-PAGE 12: POWER METER DEMAND FORECASTING (NexRev Screenshot 14.17.22) */}
+      {subTab === 'demand-forecast' && (() => {
+        const filteredForecastMeters = ENERGY_METERS_DETAILED.filter((m) => {
+          const q = trendMeterSearch.trim().toLowerCase();
+          return !q || m.id.toLowerCase().includes(q) || m.name.toLowerCase().includes(q);
+        });
+        const activeForecastMeters = ENERGY_METERS_DETAILED.filter((m) => trendMeterIds.includes(m.id));
+        const sumKw = activeForecastMeters.reduce((s, m) => s + m.kw * scaleFactor, 0);
+        const sysCap = Math.max(200, activeForecastMeters.length * 120);
+        const peakForecast = Math.round(sumKw * 1.24);
+        const avgForecast = Math.round(sumKw * 0.72);
+        const utilPct = ((avgForecast / sysCap) * 100).toFixed(1);
+        const maxUtilPct = ((peakForecast / sysCap) * 100).toFixed(1);
+        const riskLabel = Number(maxUtilPct) >= 75 ? 'Elevated - Monitor Peak' : 'Minimal - Well Below Capacity';
+
+        const dailyForecastBars = [
+          { day: 'Day 1 (Mon)', mult: 0.92 },
+          { day: 'Day 2 (Tue)', mult: 0.98 },
+          { day: 'Day 3 (Wed)', mult: 1.04 },
+          { day: 'Day 4 (Thu)', mult: 1.15 },
+          { day: 'Day 5 (Fri)', mult: 1.24 },
+          { day: 'Day 6 (Sat)', mult: 0.86 },
+          { day: 'Day 7 (Sun)', mult: 0.78 },
+        ].map((d) => {
+          const val = Math.round(sumKw * d.mult);
+          return {
+            label: d.day,
+            value: val,
+            color: d.mult >= 1.2 ? '#dc2626' : d.mult >= 1.04 ? '#f97316' : '#eab308',
+          };
+        });
+
+        return (
+          <>
+            <section className="section-card">
+              <div className="section-header" style={{ marginBottom: 12 }}>
+                <div>
+                  <div className="section-eyebrow">POWER METER DEMAND FORECASTING</div>
+                  <h2 className="section-title" style={{ marginBottom: 0 }}>
+                    Device Selection ({trendMeterIds.length} of {ENERGY_METERS_DETAILED.length})
+                  </h2>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setTrendMeterIds(ENERGY_METERS_DETAILED.map((m) => m.id))}
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setTrendMeterIds([])}
+                  >
+                    Clear All
+                  </button>
+                </div>
+              </div>
+
+              {trendMeterIds.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                  {trendMeterIds.map((id) => (
+                    <span
+                      key={id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        background: '#ecfdf5',
+                        border: '1px solid #bbf7d0',
+                        color: '#15803d',
+                        fontSize: 12,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {id}
+                      <button
+                        type="button"
+                        onClick={() => setTrendMeterIds((prev) => prev.filter((x) => x !== id))}
+                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#15803d', fontWeight: 800, padding: 0 }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="search-input-wrap" style={{ width: '100%', marginBottom: 10 }}>
+                <Search size={14} className="search-icon" />
+                <input
+                  type="text"
+                  className="search-input"
+                  style={{ width: '100%' }}
+                  value={trendMeterSearch}
+                  onChange={(e) => setTrendMeterSearch(e.target.value)}
+                  placeholder="Search devices..."
+                />
+              </div>
+
+              <div
+                style={{
+                  maxHeight: 150,
+                  overflowY: 'auto',
+                  border: '1px solid var(--border)',
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                  background: '#f8fafc',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                {filteredForecastMeters.map((m) => {
+                  const checked = trendMeterIds.includes(m.id);
+                  return (
+                    <label
+                      key={m.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                        padding: '4px 6px',
+                        borderRadius: 6,
+                        background: checked ? '#ecfdf5' : 'transparent',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setTrendMeterIds((prev) =>
+                              checked ? prev.filter((x) => x !== m.id) : [...prev, m.id]
+                            )
+                          }
+                          style={{ accentColor: '#16a34a' }}
+                        />
+                        <span className="mono" style={{ fontWeight: 700 }}>{m.id}</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>{m.name}</span>
+                      </span>
+                      <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                        {vertical.siteName.split('—')[0].trim()}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12 }}>
+              {[
+                { title: 'Peak Demand', val: `${peakForecast}`, sub: 'kW forecast peak', color: '#dc2626', bg: '#fee2e2', icon: <Zap size={15} color="#dc2626" /> },
+                { title: 'Avg Forecast', val: `${avgForecast}`, sub: 'kW average', color: '#2563eb', bg: '#dbeafe', icon: <BarChart3 size={15} color="#2563eb" /> },
+                { title: 'System Capacity', val: `${sysCap}`, sub: 'kW total capacity', color: '#0284c7', bg: '#e0f2fe', icon: <Gauge size={15} color="#0284c7" /> },
+                { title: 'Avg Utilization', val: `${utilPct}%`, sub: `Max: ${maxUtilPct}%`, color: '#16a34a', bg: '#dcfce7', icon: <Activity size={15} color="#16a34a" /> },
+                { title: 'Peak Risk', val: riskLabel.split(' - ')[0], sub: riskLabel, color: Number(maxUtilPct) >= 75 ? '#d97706' : '#16a34a', bg: Number(maxUtilPct) >= 75 ? '#fef3c7' : '#dcfce7', icon: <ShieldAlert size={15} color={Number(maxUtilPct) >= 75 ? '#d97706' : '#16a34a'} /> },
+                { title: 'Quality', val: 'Good', sub: 'Week ahead • 88% fit', color: '#16a34a', bg: '#dcfce7', icon: <CheckCircle2 size={15} color="#16a34a" /> },
+              ].map((k) => (
+                <section key={k.title} className="section-card" style={{ marginBottom: 0, padding: '14px 15px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'grid', placeItems: 'center' }}>
+                      {k.icon}
+                    </div>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{k.title}</span>
+                  </div>
+                  <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.val}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{k.sub}</div>
+                </section>
+              ))}
+            </div>
+
+            <section className="analytics-3col">
+              <DonutChart
+                title="Utilization Distribution"
+                subtitle="Forecasted capacity bands"
+                centerValue={`${utilPct}%`}
+                centerLabel="Avg Util."
+                segments={[
+                  { label: 'Low (<40%)', value: 65, color: '#16a34a' },
+                  { label: 'Moderate (40–70%)', value: 28, color: '#eab308' },
+                  { label: 'High (>70%)', value: 7, color: '#dc2626' },
+                ]}
+              />
+              <DonutChart
+                title="Trend Direction"
+                subtitle="7-day load trajectory"
+                centerValue="7D"
+                centerLabel="Horizon"
+                segments={[
+                  { label: 'Increasing', value: 60, color: '#f97316' },
+                  { label: 'Stable', value: 25, color: '#2563eb' },
+                  { label: 'Decreasing', value: 15, color: '#16a34a' },
+                ]}
+              />
+              <HorizontalBarList
+                title="Daily Peak Forecast"
+                subtitle="Peak Forecast (kW) — Next 7 Days"
+                maxValue={Math.max(peakForecast, 100)}
+                unit=" kW"
+                items={dailyForecastBars}
+              />
+            </section>
+          </>
+        );
+      })()}
+
+      {/* SUB-PAGE 13: VFD / DRIVEPAK SAVINGS ANALYTICS (NexRev Screenshot 14.18.45) */}
+      {subTab === 'vfd-savings' && (() => {
+        const co2PerKwhKg = 0.82;
+        const vfdRows = TARGET_VERTICALS.map((s, idx) => {
+          const baseKw = s.kpis?.powerKw || 120;
+          const lifetimeKwh = Math.round(baseKw * 145 + idx * 1240);
+          const ytdKwh = Math.round(lifetimeKwh * 0.68);
+          const mtdKwh = Math.round(ytdKwh * 0.24);
+          const last7Kwh = Math.round(mtdKwh * 0.31);
+          const yesterdayKwh = Math.round(last7Kwh / 7);
+          return {
+            id: s.id,
+            siteName: s.siteName.split('—')[0].trim(),
+            lifetimeKwh,
+            lifetimeCo2: Math.round(lifetimeKwh * co2PerKwhKg),
+            ytdKwh,
+            ytdCo2: Math.round(ytdKwh * co2PerKwhKg),
+            mtdKwh,
+            mtdCo2: Math.round(mtdKwh * co2PerKwhKg),
+            last7Kwh,
+            last7Co2: Math.round(last7Kwh * co2PerKwhKg),
+            yesterdayKwh,
+            yesterdayCo2: Math.round(yesterdayKwh * co2PerKwhKg),
+          };
+        });
+
+        const totLifetime = Math.round(vfdRows.reduce((s, r) => s + r.lifetimeKwh, 0) * vfdKwhRate);
+        const totYtd = Math.round(vfdRows.reduce((s, r) => s + r.ytdKwh, 0) * vfdKwhRate);
+        const totMtd = Math.round(vfdRows.reduce((s, r) => s + r.mtdKwh, 0) * vfdKwhRate);
+        const tot7d = Math.round(vfdRows.reduce((s, r) => s + r.last7Kwh, 0) * vfdKwhRate);
+        const totYest = Math.round(vfdRows.reduce((s, r) => s + r.yesterdayKwh, 0) * vfdKwhRate);
+        const totToday = Math.round(totYest * 0.62);
+
+        const exportVfdCsv = () => {
+          const headers = ['Site Name', 'Lifetime kWh Saved', 'Lifetime CO2 (kg)', 'YTD kWh Saved', 'YTD CO2 (kg)', 'MTD kWh Saved', 'MTD CO2 (kg)', 'Last 7D kWh Saved', 'Last 7D CO2 (kg)', 'Yesterday kWh Saved', 'Yesterday CO2 (kg)'];
+          const csv = [
+            headers.join(','),
+            ...vfdRows.map((r) =>
+              [r.siteName, r.lifetimeKwh, r.lifetimeCo2, r.ytdKwh, r.ytdCo2, r.mtdKwh, r.mtdCo2, r.last7Kwh, r.last7Co2, r.yesterdayKwh, r.yesterdayCo2].join(',')
+            ),
+          ].join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'vfd-drivepak-savings.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        return (
+          <>
+            <section className="section-card">
+              <div className="section-header" style={{ marginBottom: 14 }}>
+                <div>
+                  <div className="section-eyebrow">ENERGY COST CONFIGURATION</div>
+                  <h2 className="section-title" style={{ marginBottom: 0 }}>
+                    VFD &amp; DrivePak Tariff Parameters (₹{vfdKwhRate.toFixed(2)}/kWh | ₹{vfdDemandRate}/kW)
+                  </h2>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }}>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 6 }}>
+                    Energy Cost per kWh (₹)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="1"
+                    value={vfdKwhRate}
+                    onChange={(e) => setVfdKwhRate(Number(e.target.value) || 8.5)}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }}
+                  />
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Cost per kilowatt-hour of energy consumed</div>
+                </div>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 600, display: 'block', marginBottom: 6 }}>
+                    Demand Cost per kW (₹)
+                  </label>
+                  <input
+                    type="number"
+                    step="10"
+                    min="50"
+                    value={vfdDemandRate}
+                    onChange={(e) => setVfdDemandRate(Number(e.target.value) || 350)}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }}
+                  />
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Cost per kilowatt of peak demand</div>
+                </div>
+              </div>
+            </section>
+
+            <section className="section-card" style={{ padding: '16px 20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>Overall VFD Savings — Portfolio</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 13 }}>
+                    <span>Lifetime: <strong className="mono" style={{ color: '#16a34a' }}>₹{totLifetime.toLocaleString('en-IN')}</strong></span>
+                    <span>YTD: <strong className="mono" style={{ color: '#16a34a' }}>₹{totYtd.toLocaleString('en-IN')}</strong></span>
+                    <span>MTD: <strong className="mono" style={{ color: '#16a34a' }}>₹{totMtd.toLocaleString('en-IN')}</strong></span>
+                    <span>Last 7 Days: <strong className="mono" style={{ color: '#16a34a' }}>₹{tot7d.toLocaleString('en-IN')}</strong></span>
+                    <span>Yesterday: <strong className="mono" style={{ color: '#16a34a' }}>₹{totYest.toLocaleString('en-IN')}</strong></span>
+                    <span>Today: <strong className="mono" style={{ color: '#16a34a' }}>₹{totToday.toLocaleString('en-IN')}</strong></span>
+                  </div>
+                </div>
+                <button type="button" className="btn btn-outline" onClick={exportVfdCsv}>
+                  <Download size={13} /> Export CSV
+                </button>
+              </div>
+            </section>
+
+            <section className="section-card">
+              <div className="section-header" style={{ marginBottom: 12 }}>
+                <div>
+                  <div className="section-eyebrow">SITE BREAKDOWN</div>
+                  <h2 className="section-title" style={{ marginBottom: 0 }}>Detailed VFD Statistics by Site</h2>
+                </div>
+                <button type="button" className="btn btn-outline" onClick={exportVfdCsv}>
+                  <Download size={13} /> Export CSV
+                </button>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>SITE NAME</th>
+                      <th style={{ background: '#eff6ff' }}>LIFETIME KWH</th>
+                      <th style={{ background: '#eff6ff' }}>LIFETIME CO₂ (KG)</th>
+                      <th style={{ background: '#f0fdf4' }}>YTD KWH</th>
+                      <th style={{ background: '#f0fdf4' }}>YTD CO₂ (KG)</th>
+                      <th style={{ background: '#fefce8' }}>MTD KWH</th>
+                      <th style={{ background: '#fefce8' }}>MTD CO₂ (KG)</th>
+                      <th style={{ background: '#f8fafc' }}>7D KWH</th>
+                      <th style={{ background: '#f8fafc' }}>7D CO₂ (KG)</th>
+                      <th style={{ background: '#faf5ff' }}>YESTERDAY KWH</th>
+                      <th style={{ background: '#faf5ff' }}>YESTERDAY CO₂</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vfdRows.map((r) => (
+                      <tr key={r.id}>
+                        <td style={{ fontWeight: 700 }}>{r.siteName}</td>
+                        <td className="mono" style={{ background: '#eff6ff' }}>{r.lifetimeKwh.toLocaleString()}</td>
+                        <td className="mono" style={{ background: '#eff6ff' }}>{r.lifetimeCo2.toLocaleString()}</td>
+                        <td className="mono" style={{ background: '#f0fdf4' }}>{r.ytdKwh.toLocaleString()}</td>
+                        <td className="mono" style={{ background: '#f0fdf4' }}>{r.ytdCo2.toLocaleString()}</td>
+                        <td className="mono" style={{ background: '#fefce8' }}>{r.mtdKwh.toLocaleString()}</td>
+                        <td className="mono" style={{ background: '#fefce8' }}>{r.mtdCo2.toLocaleString()}</td>
+                        <td className="mono" style={{ background: '#f8fafc' }}>{r.last7Kwh.toLocaleString()}</td>
+                        <td className="mono" style={{ background: '#f8fafc' }}>{r.last7Co2.toLocaleString()}</td>
+                        <td className="mono" style={{ background: '#faf5ff' }}>{r.yesterdayKwh.toLocaleString()}</td>
+                        <td className="mono" style={{ background: '#faf5ff' }}>{r.yesterdayCo2.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        );
+      })()}
 
       <div className="disclaimer-bar">
         <span>

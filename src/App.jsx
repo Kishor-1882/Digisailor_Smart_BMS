@@ -1,17 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
+import AlarmsDrawer from './components/AlarmsDrawer';
 import CommandCentreView from './views/CommandCentreView';
+import ExecutiveDashboardView from './views/ExecutiveDashboardView';
 import EnergyIntelligenceView from './views/EnergyIntelligenceView';
 import HvacEnvironmentView from './views/HvacEnvironmentView';
 import WaterUtilitiesView from './views/WaterUtilitiesView';
 import AiDigitalTwinView from './views/AiDigitalTwinView';
 import LightingSafetyView from './views/LightingSafetyView';
 import RetrofitArchitectureView from './views/RetrofitArchitectureView';
+import FleetPlatformView from './views/FleetPlatformView';
+import EnterpriseAssistantView from './views/EnterpriseAssistantView';
+import BulkActionView from './views/BulkActionView';
+import PlatformAdminView from './views/PlatformAdminView';
 import BusinessValueView from './views/BusinessValueView';
 import AssessmentView from './views/AssessmentView';
 import {
   TARGET_VERTICALS,
+  NEXREV_ORGANIZATIONS,
   INITIAL_EVENTS,
   SIDEBAR_GROUPS,
 } from './data/bmsData';
@@ -19,8 +26,10 @@ import {
 export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
   const [activeSubPage, setActiveSubPage] = useState('load');
+  const [selectedOrgId, setSelectedOrgId] = useState('ALL');
   const [verticalId, setVerticalId] = useState(TARGET_VERTICALS[0].id);
   const [events, setEvents] = useState(INITIAL_EVENTS);
+  const [alarmsDrawerOpen, setAlarmsDrawerOpen] = useState(false);
   const [liveTickOffset, setLiveTickOffset] = useState(0);
   const [clockText, setClockText] = useState(() => new Date().toLocaleTimeString());
 
@@ -32,8 +41,22 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
+  const orgSites =
+    selectedOrgId === 'ALL'
+      ? TARGET_VERTICALS
+      : TARGET_VERTICALS.filter((s) => s.orgId === selectedOrgId);
+
   const selectedVertical =
-    TARGET_VERTICALS.find((v) => v.id === verticalId) || TARGET_VERTICALS[0];
+    orgSites.find((v) => v.id === verticalId) || orgSites[0] || TARGET_VERTICALS[0];
+
+  const handleChangeOrg = (orgId) => {
+    setSelectedOrgId(orgId);
+    const matching =
+      orgId === 'ALL' ? TARGET_VERTICALS : TARGET_VERTICALS.filter((s) => s.orgId === orgId);
+    if (matching.length > 0 && !matching.some((s) => s.id === verticalId)) {
+      setVerticalId(matching[0].id);
+    }
+  };
 
   const activeAlarmCount = events.filter((e) => !e.acknowledged).length;
 
@@ -65,6 +88,8 @@ export default function App() {
     setActiveTab(tabId);
     if (subPageId) {
       setActiveSubPage(subPageId);
+    } else if (tabId === 'dashboard') {
+      setActiveSubPage('home');
     } else if (tabId === 'energy') {
       setActiveSubPage('load');
     } else if (tabId === 'hvac') {
@@ -77,6 +102,12 @@ export default function App() {
       setActiveSubPage('zones');
     } else if (tabId === 'architecture') {
       setActiveSubPage('stack');
+    } else if (tabId === 'fleet') {
+      setActiveSubPage('sites');
+    } else if (tabId === 'assistant') {
+      setActiveSubPage('alarm-assistant');
+    } else if (tabId === 'admin') {
+      setActiveSubPage('customers');
     }
   };
 
@@ -91,16 +122,31 @@ export default function App() {
 
       <div className="main-wrapper">
         <TopBar
+          organizations={NEXREV_ORGANIZATIONS}
+          selectedOrgId={selectedOrgId}
+          onChangeOrg={handleChangeOrg}
+          orgSites={orgSites}
           selectedVertical={selectedVertical}
           onChangeVertical={setVerticalId}
           onInjectAnomaly={handleInjectAnomaly}
           onRequestAssessment={() => handleSelectTab('assessment')}
           onNavigate={handleSelectTab}
           clockText={clockText}
+          activeAlarmCount={activeAlarmCount}
+          onOpenAlarms={() => setAlarmsDrawerOpen(true)}
         />
 
         <main className="page-content">
-          {activeTab === 'overview' ? (
+          {activeTab === 'dashboard' ? (
+            <ExecutiveDashboardView
+              vertical={selectedVertical}
+              sites={orgSites}
+              events={events}
+              activeSubPage={activeSubPage}
+              onNavigateTab={handleSelectTab}
+              liveTickOffset={liveTickOffset}
+            />
+          ) : activeTab === 'overview' ? (
             <CommandCentreView
               vertical={selectedVertical}
               onSelectVertical={setVerticalId}
@@ -138,6 +184,26 @@ export default function App() {
               vertical={selectedVertical}
               activeSubPage={activeSubPage}
             />
+          ) : activeTab === 'fleet' ? (
+            <FleetPlatformView
+              sites={orgSites}
+              selectedOrgId={selectedOrgId}
+              vertical={selectedVertical}
+              onSelectVertical={setVerticalId}
+              activeSubPage={activeSubPage}
+              onNavigateTab={handleSelectTab}
+            />
+          ) : activeTab === 'assistant' ? (
+            activeSubPage === 'bulk-action' ? (
+              <BulkActionView orgSites={orgSites} selectedOrgId={selectedOrgId} />
+            ) : (
+              <EnterpriseAssistantView
+                vertical={selectedVertical}
+                activeSubPage={activeSubPage}
+              />
+            )
+          ) : activeTab === 'admin' ? (
+            <PlatformAdminView activeSubPage={activeSubPage} />
           ) : activeTab === 'architecture' ? (
             <RetrofitArchitectureView
               vertical={selectedVertical}
@@ -171,6 +237,15 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <AlarmsDrawer
+        open={alarmsDrawerOpen}
+        onClose={() => setAlarmsDrawerOpen(false)}
+        events={events}
+        sites={orgSites}
+        vertical={selectedVertical}
+        onAcknowledgeEvent={handleAcknowledgeEvent}
+      />
     </div>
   );
 }

@@ -9,18 +9,26 @@ import {
   Network,
   TrendingUp,
   ClipboardCheck,
+  Building2,
+  Bot,
+  SlidersHorizontal,
   ChevronDown,
   ChevronRight,
+  LayoutGrid,
 } from 'lucide-react';
 import { SIDEBAR_GROUPS } from '../data/bmsData';
 
 const ICON_MAP = {
+  dashboard: LayoutGrid,
   overview: LayoutDashboard,
   energy: Zap,
   hvac: Wind,
   water: Droplets,
   twin: Boxes,
   lighting: Lightbulb,
+  assistant: Bot,
+  fleet: Building2,
+  admin: SlidersHorizontal,
   architecture: Network,
   roi: TrendingUp,
   assessment: ClipboardCheck,
@@ -44,9 +52,19 @@ export default function Sidebar({
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <div className="brand-wordmark">
-          digis<span className="accent-a">A</span>ilor
-        </div>
+        <img
+          src="/digisailor-logo.png"
+          alt="Digisailor Smart BMS"
+          style={{
+            height: 36,
+            width: 'auto',
+            maxWidth: '100%',
+            objectFit: 'contain',
+            objectPosition: 'left center',
+            display: 'block',
+            marginBottom: 6,
+          }}
+        />
         <div className="brand-sub">Smart BMS • Building Intelligence</div>
       </div>
 
