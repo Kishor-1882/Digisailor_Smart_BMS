@@ -58,6 +58,8 @@ export default function ExecutiveDashboardView({
   const [analyticsMode, setAnalyticsMode] = useState('Quick');
   const [analyticsRange, setAnalyticsRange] = useState('7D');
   const [analyticsInterval, setAnalyticsInterval] = useState('4h');
+  const [hoveredPowerIdx, setHoveredPowerIdx] = useState(null);
+  const [selectedPowerIdx, setSelectedPowerIdx] = useState(null);
   const [alarmSearch, setAlarmSearch] = useState('');
   const [alarmStatusFilter, setAlarmStatusFilter] = useState('active');
   const [alarmSiteFilter, setAlarmSiteFilter] = useState('ALL');
@@ -102,8 +104,8 @@ export default function ExecutiveDashboardView({
       const isCurrent = s.id === vertical.id;
       const crit = isCurrent ? criticalCount : idx === 1 ? 1 : 0;
       const total = isCurrent ? totalAlarms : idx === 1 ? 1 : 0;
-      const score = total >= 3 ? 0 : total > 0 ? 80 : 100;
-      const rating = score === 0 ? 'Poor' : score >= 80 ? 'Excellent' : 'Good';
+      const score = Math.max(0, 100 - crit * 60 - (total - crit) * 20);
+      const rating = crit > 0 ? 'Critical' : score >= 90 ? 'Excellent' : score >= 60 ? 'Good' : 'Poor';
       return { id: s.id, name: s.siteName, code: s.area, crit, total, score, rating };
     });
     const sitesAffected = siteHealthList.filter((s) => s.total > 0).length;
@@ -174,6 +176,7 @@ export default function ExecutiveDashboardView({
               {siteHealthList.map((s) => {
                 const filledDots = Math.round(s.score / 20);
                 const selected = alarmSiteFilter === s.id;
+                const isCritSite = s.crit > 0;
                 return (
                   <div
                     key={s.id}
@@ -181,38 +184,58 @@ export default function ExecutiveDashboardView({
                     style={{
                       padding: '12px 14px',
                       borderRadius: 10,
-                      border: selected ? '1.5px solid #166534' : '1px solid var(--border)',
-                      background: selected ? '#f0fdf4' : '#f8fafc',
+                      border: selected
+                        ? (isCritSite ? '1.5px solid #dc2626' : '1.5px solid #166534')
+                        : (isCritSite ? '1.5px solid #fca5a5' : '1px solid var(--border)'),
+                      borderLeft: isCritSite ? '4px solid #dc2626' : undefined,
+                      background: selected
+                        ? (isCritSite ? '#fee2e2' : '#f0fdf4')
+                        : (isCritSite ? '#fef2f2' : '#f8fafc'),
                       cursor: 'pointer',
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: 13 }}>{s.name.split('—')[0].trim()}</div>
+                        <div style={{ fontWeight: 700, fontSize: 13, color: isCritSite ? '#991b1b' : undefined }}>
+                          {s.name.split('—')[0].trim()}
+                        </div>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{s.code}</div>
                       </div>
-                      <span className="status-badge mono" style={{ fontSize: 11 }}>
+                      <span
+                        className="status-badge mono"
+                        style={{
+                          fontSize: 11,
+                          ...(isCritSite ? { background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', fontWeight: 700 } : {}),
+                        }}
+                      >
                         🔔 {s.total}
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 11.5 }}>
-                      <div style={{ display: 'flex', gap: 3 }}>
-                        {[1, 2, 3, 4, 5].map((d) => (
-                          <span
-                            key={d}
-                            style={{
-                              width: 7,
-                              height: 7,
-                              borderRadius: '50%',
-                              background: d <= filledDots ? '#16a34a' : '#cbd5e1',
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <span className="mono" style={{ fontWeight: 700, color: s.score === 0 ? '#dc2626' : '#16a34a' }}>
-                        {s.score}/100
-                      </span>
-                      <span style={{ color: s.score === 0 ? '#dc2626' : '#16a34a', fontWeight: 600 }}>{s.rating}</span>
+                      {(() => {
+                        const healthColor = isCritSite || s.score < 50 ? '#dc2626' : s.score < 90 ? '#d97706' : '#16a34a';
+                        return (
+                          <>
+                            <div style={{ display: 'flex', gap: 3 }}>
+                              {[1, 2, 3, 4, 5].map((d) => (
+                                <span
+                                  key={d}
+                                  style={{
+                                    width: 7,
+                                    height: 7,
+                                    borderRadius: '50%',
+                                    background: d <= filledDots ? healthColor : '#cbd5e1',
+                                  }}
+                                />
+                              ))}
+                            </div>
+                            <span className="mono" style={{ fontWeight: 700, color: healthColor }}>
+                              {s.score}/100
+                            </span>
+                            <span style={{ color: healthColor, fontWeight: 600 }}>{s.rating}</span>
+                          </>
+                        );
+                      })()}
                     </div>
                     {s.crit > 0 && (
                       <div style={{ marginTop: 8 }}>
@@ -293,22 +316,41 @@ export default function ExecutiveDashboardView({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {filteredAlarms.map((ev) => {
                   const isCrit = ev.type === 'alert';
+                  const isActiveCrit = isCrit && !ev.acknowledged;
                   return (
                     <div
                       key={ev.id}
                       style={{
                         padding: 14,
                         borderRadius: 10,
-                        border: isCrit && !ev.acknowledged ? '1.5px solid #fca5a5' : '1px solid var(--border)',
-                        background: isCrit && !ev.acknowledged ? '#fef2f2' : '#f8fafc',
+                        border: isActiveCrit ? '1.5px solid #fca5a5' : '1px solid var(--border)',
+                        borderLeft: isCrit ? '4px solid #dc2626' : undefined,
+                        background: isActiveCrit ? '#fef2f2' : '#f8fafc',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 8,
                       }}
                     >
+                      {isActiveCrit && (
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '4px 10px',
+                          borderRadius: 6,
+                          background: '#fee2e2',
+                          color: '#991b1b',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          letterSpacing: '0.04em',
+                          width: 'fit-content',
+                        }}>
+                          🚨 CRITICAL ESCALATION • IMMEDIATE ACTION REQUIRED
+                        </div>
+                      )}
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: 14 }}>{ev.title}</div>
+                          <div style={{ fontWeight: 700, fontSize: 14, color: isActiveCrit ? '#7f1d1d' : undefined }}>{ev.title}</div>
                           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{ev.detail}</div>
                         </div>
                         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
@@ -326,7 +368,11 @@ export default function ExecutiveDashboardView({
                           <button
                             type="button"
                             className="btn btn-primary"
-                            style={{ padding: '5px 12px', fontSize: 12 }}
+                            style={{
+                              padding: '5px 12px',
+                              fontSize: 12,
+                              ...(isActiveCrit ? { background: '#dc2626', borderColor: '#dc2626' } : {}),
+                            }}
                             onClick={() => onAcknowledgeEvent(ev.id)}
                           >
                             <Eye size={13} /> Acknowledge
@@ -546,21 +592,22 @@ export default function ExecutiveDashboardView({
           const minAvgKw = (7.1 * factor).toFixed(1);
           const maxAvgKw = (32.6 * factor).toFixed(1);
           const peakKw = (46.1 * factor).toFixed(1);
-          const aoW = 960;
-          const aoH = 205;
-          const aoPadL = 44;
-          const aoPadR = 16;
-          const aoPadT = 14;
-          const aoPadB = 28;
+          const aoW = 1280;
+          const aoH = 265;
+          const aoPadL = 52;
+          const aoPadR = 24;
+          const aoPadT = 18;
+          const aoPadB = 34;
           const aoPlotW = aoW - aoPadL - aoPadR;
           const aoPlotH = aoH - aoPadT - aoPadB;
-          const maxC = [28, 43, 46, 36, 34, 44, 38, 12, 31, 33, 44, 36, 24, 31, 43, 36, 12, 36, 46, 38, 28, 21, 27, 37, 29, 20, 27, 35, 39, 31, 34, 21];
-          const avgC = [14, 27, 28, 15, 11, 25, 19, 6, 14, 15, 22, 16, 10, 14, 20, 15, 6, 16, 23, 17, 11, 7, 10, 15, 11, 8, 10, 14, 15, 10, 9, 8];
-          const minC = [8, 14, 10, 5, 5, 13, 8, 5, 6, 6, 13, 6, 5, 6, 13, 6, 5, 6, 12, 7, 5, 5, 5, 7, 5, 5, 5, 6, 6, 5, 6, 5];
+          const maxC = [28, 43, 46, 36, 34, 44, 38, 12, 31, 33, 44, 36, 24, 31, 43, 36, 12, 36, 46, 38, 28, 21, 27, 37, 29, 20, 27, 35, 39, 31, 34, 21].map((v) => +(v * factor).toFixed(1));
+          const avgC = [14, 27, 28, 15, 11, 25, 19, 6, 14, 15, 22, 16, 10, 14, 20, 15, 6, 16, 23, 17, 11, 7, 10, 15, 11, 8, 10, 14, 15, 10, 9, 8].map((v) => +(v * factor).toFixed(1));
+          const minC = [8, 14, 10, 5, 5, 13, 8, 5, 6, 6, 13, 6, 5, 6, 13, 6, 5, 6, 12, 7, 5, 5, 5, 7, 5, 5, 5, 6, 6, 5, 6, 5].map((v) => +(v * factor).toFixed(1));
+          const yMax = Math.ceil(Math.max(...maxC, 50) / 10) * 10;
           const aoPts = (arr) =>
             arr.map((v, i) => [
               aoPadL + (i / (arr.length - 1)) * aoPlotW,
-              aoPadT + aoPlotH - ((v - 5) / 45) * aoPlotH,
+              aoPadT + aoPlotH - (v / yMax) * aoPlotH,
             ]);
           const aoSmooth = (pts) =>
             pts.reduce((acc, p, i, a) => {
@@ -569,10 +616,50 @@ export default function ExecutiveDashboardView({
               const cx = ((prev[0] + p[0]) / 2).toFixed(1);
               return `${acc} C ${cx},${prev[1].toFixed(1)} ${cx},${p[1].toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
             }, '');
-          const avgLine = aoSmooth(aoPts(avgC));
+          const maxPtsArr = aoPts(maxC);
           const avgPtsArr = aoPts(avgC);
+          const minPtsArr = aoPts(minC);
+          const avgLine = aoSmooth(avgPtsArr);
           const avgArea = `${avgLine} L ${avgPtsArr[avgPtsArr.length - 1][0].toFixed(1)},${aoPadT + aoPlotH} L ${avgPtsArr[0][0].toFixed(1)},${aoPadT + aoPlotH} Z`;
-          const aoDates = ['May 18 13', 'May 19 01', 'May 19 13', 'May 20 01', 'May 20 13', 'May 21 01', 'May 21 13', 'May 22 01', 'May 22 13', 'May 23 01', 'May 23 13', 'May 24 01', 'May 24 13', 'May 25 01', 'May 25 13'];
+          const aoDates = (() => {
+            const now = new Date();
+            const count = 8;
+            const spanMs =
+              analyticsRange === '1H' ? 60 * 60 * 1000 :
+              analyticsRange === '4H' ? 4 * 60 * 60 * 1000 :
+              analyticsRange === '1D' ? 24 * 60 * 60 * 1000 :
+              analyticsRange === '7D' ? 7 * 24 * 60 * 60 * 1000 :
+              analyticsRange === '30D' ? 30 * 24 * 60 * 60 * 1000 :
+              90 * 24 * 60 * 60 * 1000;
+            return Array.from({ length: count }, (_, i) => {
+              const d = new Date(now.getTime() - spanMs + (i / (count - 1)) * spanMs);
+              if (analyticsRange === '1H' || analyticsRange === '4H') {
+                return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+              }
+              if (analyticsRange === '1D') {
+                return d.toLocaleTimeString('en-IN', { hour: 'numeric', hour12: true });
+              }
+              if (analyticsRange === '7D') {
+                return d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }) + ' ' +
+                  d.toLocaleTimeString('en-IN', { hour: 'numeric', hour12: true });
+              }
+              return d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
+            });
+          })();
+          const yTicks = [0, 0.2, 0.4, 0.6, 0.8, 1].map((r) => Math.round(r * yMax));
+          const displayIdx = hoveredPowerIdx != null ? hoveredPowerIdx : selectedPowerIdx;
+          const activePt = displayIdx != null ? {
+            idx: displayIdx,
+            pinned: hoveredPowerIdx == null && selectedPowerIdx != null,
+            x: avgPtsArr[displayIdx][0],
+            maxY: maxPtsArr[displayIdx][1],
+            avgY: avgPtsArr[displayIdx][1],
+            minY: minPtsArr[displayIdx][1],
+            max: maxC[displayIdx],
+            avg: avgC[displayIdx],
+            min: minC[displayIdx],
+            label: aoDates[Math.min(aoDates.length - 1, Math.round((displayIdx / (avgC.length - 1)) * (aoDates.length - 1)))],
+          } : null;
 
           return (
             <section className="section-card" style={{ marginBottom: 0 }}>
@@ -581,9 +668,19 @@ export default function ExecutiveDashboardView({
                   <div className="section-eyebrow">POWER CONSUMPTION TREND</div>
                   <h2 className="section-title" style={{ marginBottom: 2 }}>Power Consumption Trend</h2>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    Total customer power demand over time (kW)
+                    Total customer power demand over time (kW) — hover or click any point to pin its reading
                   </div>
                 </div>
+                {onNavigateTab && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    onClick={() => onNavigateTab('energy', 'energy-consumption')}
+                  >
+                    View Power Analytics <ArrowRight size={13} />
+                  </button>
+                )}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
@@ -608,31 +705,92 @@ export default function ExecutiveDashboardView({
                 ))}
               </div>
 
-              <div style={{ width: '100%', overflowX: 'auto' }}>
-                <svg viewBox={`0 0 ${aoW} ${aoH}`} style={{ width: '100%', minWidth: 680, height: 215, display: 'block' }}>
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  background: '#f8fafc',
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  padding: '12px 10px 6px',
+                  cursor: 'crosshair',
+                }}
+                onMouseLeave={() => setHoveredPowerIdx(null)}
+              >
+                {activePt && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 10,
+                      right: 14,
+                      zIndex: 4,
+                      background: '#0f172a',
+                      color: '#f8fafc',
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      fontSize: 11.5,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      boxShadow: '0 4px 12px rgba(15,23,42,0.18)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <span style={{ color: '#94a3b8', fontWeight: 600 }}>
+                      {activePt.label}{activePt.pinned ? ' (Pinned)' : ''}
+                    </span>
+                    <span className="mono" style={{ color: '#fb923c', fontWeight: 700 }}>Max {activePt.max} kW</span>
+                    <span className="mono" style={{ color: '#60a5fa', fontWeight: 700 }}>Avg {activePt.avg} kW</span>
+                    <span className="mono" style={{ color: '#34d399', fontWeight: 700 }}>Min {activePt.min} kW</span>
+                  </div>
+                )}
+                <svg viewBox={`0 0 ${aoW} ${aoH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
                   <defs>
                     <linearGradient id="aoAvgGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.25" />
+                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.24" />
                       <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
                     </linearGradient>
                   </defs>
-                  {[10, 15, 20, 25, 30, 35, 40, 45, 50].map((tick) => {
-                    const y = aoPadT + aoPlotH - ((tick - 5) / 45) * aoPlotH;
+                  {yTicks.map((tick) => {
+                    const y = aoPadT + aoPlotH - (tick / yMax) * aoPlotH;
                     return (
                       <g key={tick}>
                         <line x1={aoPadL} y1={y} x2={aoW - aoPadR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-                        <text x={aoPadL - 8} y={y + 4} textAnchor="end" fontSize="9.5" fill="#64748b">{tick} kW</text>
+                        <text x={aoPadL - 10} y={y + 4} textAnchor="end" fontSize="11" fill="#64748b">{tick} kW</text>
                       </g>
                     );
                   })}
                   <path d={avgArea} fill="url(#aoAvgGrad)" />
-                  <path d={aoSmooth(aoPts(maxC))} fill="none" stroke="#ea580c" strokeWidth="2.1" strokeDasharray="4 3" />
-                  <path d={avgLine} fill="none" stroke="#3b82f6" strokeWidth="2.4" />
-                  <path d={aoSmooth(aoPts(minC))} fill="none" stroke="#10b981" strokeWidth="1.9" strokeDasharray="3 3" />
+                  <path d={aoSmooth(maxPtsArr)} fill="none" stroke="#ea580c" strokeWidth="2.4" strokeDasharray="5 4" />
+                  <path d={avgLine} fill="none" stroke="#2563eb" strokeWidth="2.8" />
+                  <path d={aoSmooth(minPtsArr)} fill="none" stroke="#10b981" strokeWidth="2.2" strokeDasharray="3 3" />
+                  {activePt && (
+                    <g>
+                      <line x1={activePt.x} y1={aoPadT} x2={activePt.x} y2={aoPadT + aoPlotH} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth="1.5" />
+                      <circle cx={activePt.x} cy={activePt.maxY} r="5" fill="#ea580c" stroke="#fff" strokeWidth="2" />
+                      <circle cx={activePt.x} cy={activePt.avgY} r="5.5" fill="#2563eb" stroke="#fff" strokeWidth="2" />
+                      <circle cx={activePt.x} cy={activePt.minY} r="4.5" fill="#10b981" stroke="#fff" strokeWidth="2" />
+                    </g>
+                  )}
+                  {avgPtsArr.map((p, idx) => {
+                    const sliceW = aoPlotW / avgPtsArr.length;
+                    return (
+                      <rect
+                        key={idx}
+                        x={p[0] - sliceW / 2}
+                        y={aoPadT}
+                        width={sliceW}
+                        height={aoPlotH}
+                        fill="transparent"
+                        onMouseEnter={() => setHoveredPowerIdx(idx)}
+                        onClick={() => setSelectedPowerIdx((prev) => (prev === idx ? null : idx))}
+                      />
+                    );
+                  })}
                   {aoDates.map((lbl, i) => {
                     const x = aoPadL + (i / (aoDates.length - 1)) * aoPlotW;
                     return (
-                      <text key={lbl} x={x} y={aoH - 6} textAnchor="middle" fontSize="9.5" fill="#64748b">{lbl}</text>
+                      <text key={lbl} x={x} y={aoH - 8} textAnchor="middle" fontSize="11" fill="#64748b">{lbl}</text>
                     );
                   })}
                 </svg>
@@ -705,6 +863,9 @@ export default function ExecutiveDashboardView({
         displayValue: `${d.risk}`,
         color: d.risk >= 75 ? '#dc2626' : d.risk >= 35 ? '#2563eb' : '#16a34a',
       }));
+    const criticalDevices = [...hvacFleet]
+      .filter((d) => d.risk >= 75)
+      .sort((a, b) => b.risk - a.risk);
 
     const primaryIssueBars = [
       { label: 'Poor Temperature Control', value: 9, displayValue: '9 devices', color: '#0d9488' },
@@ -829,24 +990,91 @@ export default function ExecutiveDashboardView({
               bg: '#dcfce7',
               icon: <Lock size={15} color="#16a34a" />,
             },
-          ].map((kCard) => (
-            <section key={kCard.title} className="section-card" style={{ marginBottom: 0, padding: '14px 16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <div style={{ width: 28, height: 28, borderRadius: 7, background: kCard.bg, display: 'grid', placeItems: 'center' }}>
-                  {kCard.icon}
+          ].map((kCard) => {
+            const isCritCard = kCard.title === 'Critical Issues';
+            return (
+              <section
+                key={kCard.title}
+                className={`section-card ${isCritCard ? 'kpi-card-clickable' : ''}`}
+                onClick={isCritCard ? () => onNavigateTab?.('hvac', 'failure') : undefined}
+                title={isCritCard ? 'View critical devices in Failure Prediction' : undefined}
+                style={{ marginBottom: 0, padding: '14px 16px' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <div style={{ width: 28, height: 28, borderRadius: 7, background: kCard.bg, display: 'grid', placeItems: 'center' }}>
+                    {kCard.icon}
+                  </div>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{kCard.title}</span>
                 </div>
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{kCard.title}</span>
-              </div>
-              <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: kCard.color }}>
-                {kCard.value}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>{kCard.sub}</div>
-            </section>
-          ))}
+                <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: kCard.color }}>
+                  {kCard.value}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>{kCard.sub}</div>
+              </section>
+            );
+          })}
         </div>
 
-        {/* Middle Row: 3 Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16 }}>
+        {/* Critical Devices Spotlight (Risk >= 75) */}
+        {criticalDevices.length > 0 && (
+          <section className="section-card" style={{ marginBottom: 0, borderColor: '#fecaca', background: '#fef2f2' }}>
+            <div className="section-header" style={{ marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <AlertOctagon size={18} color="#dc2626" />
+                <div>
+                  <h2 className="section-title" style={{ marginBottom: 0, color: '#991b1b' }}>
+                    Critical Devices Requiring Attention ({criticalDevices.length})
+                  </h2>
+                  <div style={{ fontSize: 12, color: '#b91c1c' }}>
+                    Units with Failure Risk Score ≥ 75 — immediate inspection recommended
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ borderColor: '#fca5a5', color: '#991b1b', background: '#fff' }}
+                onClick={() => onNavigateTab?.('hvac', 'failure')}
+              >
+                Open Failure Prediction →
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
+              {criticalDevices.map((cd) => (
+                <div
+                  key={cd.id}
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    background: '#ffffff',
+                    border: '1px solid #fecaca',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <strong style={{ fontSize: 13, color: 'var(--text-primary)' }}>{cd.name}</strong>
+                    <span className="status-badge alert mono" style={{ fontSize: 10.5, flexShrink: 0 }}>
+                      CRITICAL • {cd.risk}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'var(--text-muted)' }}>
+                    <span>Health: <strong className="mono" style={{ color: '#d97706' }}>{cd.health}</strong></span>
+                    <span>Wear: <strong className="mono" style={{ color: '#dc2626' }}>{cd.wear}</strong></span>
+                    <span>Risk: <strong className="mono" style={{ color: '#dc2626' }}>{cd.risk}/100</strong></span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    Signal: {cd.id.startsWith('CH') ? 'Condenser approach drift & high compressor load' : 'Supply temp deviation & damper hunting'}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Middle Row: 2 Equal Donut Cards */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }}>
           <DonutChart
             title="Maintenance Risk Distribution"
             subtitle="Fleet health tiers"
@@ -861,64 +1089,16 @@ export default function ExecutiveDashboardView({
             centerValue={avgRisk}
             centerLabel="Avg Risk"
           />
+        </div>
+
+        {/* Bar Lists Row: Top Devices + Top Primary Issues */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }}>
           <HorizontalBarList
             title="Top Devices by Failure Risk"
             subtitle="Failure Risk Score (0–100)"
             items={topRiskBars}
             maxValue={100}
           />
-        </div>
-
-        {/* Bottom Row: 2 Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 1fr', gap: 16 }}>
-          <section className="section-card" style={{ marginBottom: 0 }}>
-            <div className="section-header" style={{ marginBottom: 10 }}>
-              <div>
-                <h2 className="section-title" style={{ marginBottom: 2 }}>Health Score vs Wear Score</h2>
-                <p className="section-subtitle">Each dot represents an HVAC asset plotted by wear (X) vs health (Y)</p>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 14, fontSize: 11.5, marginBottom: 8, flexWrap: 'wrap' }}>
-              {[
-                { label: 'High Risk', color: '#dc2626' },
-                { label: 'Medium Risk', color: '#ea580c' },
-                { label: 'Low Risk', color: '#eab308' },
-                { label: 'Minimal Risk', color: '#16a34a' },
-              ].map((leg) => (
-                <span key={leg.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: '50%', background: leg.color }} />
-                  {leg.label}
-                </span>
-              ))}
-            </div>
-            <svg viewBox="0 0 520 220" style={{ width: '100%', height: 220, background: '#f8fafc', borderRadius: 10, border: '1px solid var(--border)' }}>
-              {[40, 80, 120, 160].map((y) => (
-                <line key={y} x1="42" y1={y} x2="500" y2={y} stroke="#e2e8f0" strokeWidth="1" />
-              ))}
-              {[120, 220, 320, 420].map((x) => (
-                <line key={x} x1={x} y1="16" x2={x} y2="192" stroke="#e2e8f0" strokeWidth="1" />
-              ))}
-              <text x="14" y="26" fontSize="10" fill="#64748b">100</text>
-              <text x="18" y="106" fontSize="10" fill="#64748b">75</text>
-              <text x="18" y="190" fontSize="10" fill="#64748b">50</text>
-              <text x="44" y="210" fontSize="10" fill="#64748b">Wear: 0</text>
-              <text x="260" y="210" fontSize="10" fill="#64748b">40</text>
-              <text x="465" y="210" fontSize="10" fill="#64748b">80+</text>
-              {hvacFleet.map((d) => {
-                const cx = 48 + (d.wear / 80) * 440;
-                const cy = 190 - ((d.health - 50) / 50) * 168;
-                const fill = d.risk >= 75 ? '#dc2626' : d.risk >= 40 ? '#ea580c' : d.risk >= 22 ? '#eab308' : '#16a34a';
-                return (
-                  <g key={d.id}>
-                    <circle cx={cx} cy={cy} r="6.5" fill={fill} opacity="0.88" stroke="#ffffff" strokeWidth="1.5">
-                      <title>{`${d.name}: Health ${d.health}, Wear ${d.wear}, Risk ${d.risk}`}</title>
-                    </circle>
-                  </g>
-                );
-              })}
-            </svg>
-          </section>
-
           <HorizontalBarList
             title="Top Primary Issues"
             subtitle="Most frequent diagnostic flags"
@@ -926,6 +1106,99 @@ export default function ExecutiveDashboardView({
             maxValue={10}
           />
         </div>
+
+        {/* Bottom Row: Health Score vs Wear Score Graph */}
+        <section className="section-card" style={{ marginBottom: 0 }}>
+          <div className="section-header" style={{ marginBottom: 10 }}>
+            <div>
+              <h2 className="section-title" style={{ marginBottom: 2 }}>Health Score vs Wear Score</h2>
+              <p className="section-subtitle">Unit-by-unit comparison of equipment health (higher is better) vs mechanical wear (lower is better)</p>
+            </div>
+            <div style={{ display: 'flex', gap: 16, fontSize: 12, fontWeight: 600 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: '#16a34a' }} /> Health Score
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: '#ea580c' }} /> Wear Score
+              </span>
+            </div>
+          </div>
+
+          <div
+            style={{
+              background: '#f8fafc',
+              borderRadius: 10,
+              border: '1px solid var(--border)',
+              padding: '18px 18px 12px 14px',
+              display: 'flex',
+              gap: 12,
+            }}
+          >
+            {/* Y-axis */}
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: 180, fontSize: 10.5, color: '#64748b', textAlign: 'right', paddingRight: 4 }}>
+              <span>100</span>
+              <span>75</span>
+              <span>50</span>
+              <span>25</span>
+              <span>0</span>
+            </div>
+
+            {/* Plot area */}
+            <div style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ height: 180, position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${hvacFleet.length}, minmax(0, 1fr))`, gap: 8, alignItems: 'end', borderBottom: '1px solid #cbd5e1', padding: '0 6px' }}>
+                {[25, 50, 75, 100].map((pct) => (
+                  <div
+                    key={pct}
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      bottom: `${pct}%`,
+                      borderTop: '1px dashed #e2e8f0',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                ))}
+                {hvacFleet.map((d) => {
+                  const wearColor = d.risk >= 75 ? '#dc2626' : '#ea580c';
+                  return (
+                    <div
+                      key={d.id}
+                      title={`${d.name} — Health: ${d.health}/100 | Wear: ${d.wear}/100 | Risk: ${d.risk}`}
+                      style={{
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'flex-end',
+                        justifyContent: 'center',
+                        gap: 5,
+                        position: 'relative',
+                        zIndex: 1,
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', width: 16 }}>
+                        <span className="mono" style={{ fontSize: 9.5, fontWeight: 700, color: '#15803d', marginBottom: 2 }}>{d.health}</span>
+                        <div style={{ width: '100%', height: `${d.health}%`, background: '#16a34a', borderRadius: '4px 4px 0 0', transition: 'height 0.2s' }} />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', width: 16 }}>
+                        <span className="mono" style={{ fontSize: 9.5, fontWeight: 700, color: wearColor, marginBottom: 2 }}>{d.wear}</span>
+                        <div style={{ width: '100%', height: `${d.wear}%`, background: wearColor, borderRadius: '4px 4px 0 0', transition: 'height 0.2s' }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* X-axis labels */}
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${hvacFleet.length}, minmax(0, 1fr))`, gap: 8, padding: '8px 6px 0' }}>
+                {hvacFleet.map((d) => (
+                  <div key={d.id} className="mono" style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: d.risk >= 75 ? '#dc2626' : '#475569' }}>
+                    {d.id}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     );
   }
@@ -946,11 +1219,19 @@ export default function ExecutiveDashboardView({
     const hvacDailyKwh = (livePower * 0.56 * 14.2).toFixed(1);
 
     const palette = ['#14b8a6', '#16a34a', '#2563eb', '#f59e0b', '#8b5cf6', '#0ea5e9'];
-    const siteCostDonut = topSites.map((s, idx) => ({
+    const rawSiteCosts = topSites.map((s, idx) => ({
       label: s.siteName.split('—')[0].trim(),
       value: Math.round((s.kpis?.powerKw || 120) * 16 * daysMultiplier * kwhRate),
       color: palette[idx % palette.length],
     }));
+    const totSiteCost = rawSiteCosts.reduce((sum, x) => sum + x.value, 0) || 1;
+    const siteCostDonut = [...rawSiteCosts]
+      .sort((a, b) => b.value - a.value)
+      .map((item) => {
+        const pct = Math.round((item.value / totSiteCost) * 100);
+        const amt = item.value >= 100000 ? `₹${(item.value / 100000).toFixed(1)}L` : `₹${item.value.toLocaleString('en-IN')}`;
+        return { ...item, displayValue: `${amt} (${pct}%)` };
+      });
     const siteEnergyBars = topSites.map((s, idx) => {
       const val = Math.round((s.kpis?.powerKw || 120) * 16 * daysMultiplier);
       return {
@@ -967,11 +1248,19 @@ export default function ExecutiveDashboardView({
       { label: 'Pumps & Aux', value: 12, color: '#16a34a' },
       { label: 'Reheat / Dehumid.', value: 4, color: '#f59e0b' },
     ];
-    const hvacSiteCostDonut = topSites.map((s, idx) => ({
+    const rawHvacCosts = topSites.map((s, idx) => ({
       label: s.siteName.split('—')[0].trim(),
       value: Math.round((s.kpis?.powerKw || 120) * 0.56 * 16 * daysMultiplier * kwhRate),
       color: palette[idx % palette.length],
     }));
+    const totHvacCost = rawHvacCosts.reduce((sum, x) => sum + x.value, 0) || 1;
+    const hvacSiteCostDonut = [...rawHvacCosts]
+      .sort((a, b) => b.value - a.value)
+      .map((item) => {
+        const pct = Math.round((item.value / totHvacCost) * 100);
+        const amt = item.value >= 100000 ? `₹${(item.value / 100000).toFixed(1)}L` : `₹${item.value.toLocaleString('en-IN')}`;
+        return { ...item, displayValue: `${amt} (${pct}%)` };
+      });
     const hvacDailyBars = topSites.map((s) => {
       const val = Math.round((s.kpis?.powerKw || 120) * 0.56 * 16);
       return {
@@ -1198,6 +1487,8 @@ export default function ExecutiveDashboardView({
       badgeBg: '#dcfce7',
       icon: <Users size={16} color="#7c3aed" />,
       iconBg: '#ede9fe',
+      targetTab: 'admin',
+      targetSub: 'personas',
       rows: [
         { label: 'Chief Engineers', val: '12' },
         { label: 'Facility Operators', val: '46' },
@@ -1213,6 +1504,8 @@ export default function ExecutiveDashboardView({
       badgeBg: '#dbeafe',
       icon: <Radio size={16} color="#16a34a" />,
       iconBg: '#dcfce7',
+      targetTab: 'fleet',
+      targetSub: 'devices',
       rows: [
         { label: 'Energy Sub-Meters', val: ENERGY_METERS_DETAILED.length },
         { label: 'HVAC Chillers & AHUs', val: HVAC_CHILLERS.length + HVAC_AHUS.length },
@@ -1229,6 +1522,8 @@ export default function ExecutiveDashboardView({
       badgeBg: '#ccfbf1',
       icon: <MapPin size={16} color="#2563eb" />,
       iconBg: '#dbeafe',
+      targetTab: 'fleet',
+      targetSub: 'sites',
       rows: [
         { label: 'Excellent', val: excellentSites, color: '#16a34a' },
         { label: 'Good', val: goodSites, color: '#d97706' },
@@ -1245,6 +1540,8 @@ export default function ExecutiveDashboardView({
       badgeBg: '#dcfce7',
       icon: <Zap size={16} color="#d97706" />,
       iconBg: '#fef3c7',
+      targetTab: 'energy',
+      targetSub: 'energy-consumption',
       rows: [
         { label: 'Main Meters', val: `${Math.round(dailyKwh * 0.68).toLocaleString()} kWh`, color: '#d97706' },
         { label: 'Sub Meters', val: `${Math.round(dailyKwh * 0.32).toLocaleString()} kWh` },
@@ -1261,6 +1558,8 @@ export default function ExecutiveDashboardView({
       badgeBg: '#e0f2fe',
       icon: <Wind size={16} color="#0284c7" />,
       iconBg: '#e0f2fe',
+      targetTab: 'hvac',
+      targetSub: 'runtime-trends',
       rows: [
         { label: 'Vent Utilization', val: '74.2%', color: '#16a34a' },
         { label: 'Avg Heating', val: '0.0h' },
@@ -1277,6 +1576,8 @@ export default function ExecutiveDashboardView({
       badgeBg: '#dcfce7',
       icon: <Activity size={16} color="#16a34a" />,
       iconBg: '#dcfce7',
+      targetTab: 'fleet',
+      targetSub: 'sensors',
       rows: [
         { label: 'Total Points', val: vertical.connectedPoints },
         { label: 'Active Gateways', val: '6 / 6' },
@@ -1364,7 +1665,9 @@ export default function ExecutiveDashboardView({
         {kpiCards.map((card) => (
           <section
             key={card.title}
-            className="section-card"
+            className="section-card kpi-card-clickable"
+            onClick={() => onNavigateTab?.(card.targetTab, card.targetSub)}
+            title={`Open ${card.title}`}
             style={{ marginBottom: 0, padding: '13px 14px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
@@ -1496,7 +1799,17 @@ export default function ExecutiveDashboardView({
               <BellRing size={18} color="#dc2626" />
               <h2 className="section-title" style={{ marginBottom: 0 }}>Alarm Status</h2>
             </div>
-            <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{sites.length} sites</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{sites.length} sites</span>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={() => onNavigateTab?.('dashboard', 'alarms-overview')}
+              >
+                <Eye size={13} /> View
+              </button>
+            </div>
           </div>
 
           {/* 3 Summary Tiles */}
@@ -1572,37 +1885,7 @@ export default function ExecutiveDashboardView({
         </section>
       </div>
 
-      {/* Subsystem Health & Insights (4 status pills + 2x2 Donut Ring Cards) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
-        {[
-          { label: 'HVAC', status: '1 Issue', bg: '#fefce8', border: '#fde68a', dot: '#d97706', text: '#92400e', target: 'hvac' },
-          { label: 'Power', status: 'All Online', bg: '#f0fdf4', border: '#bbf7d0', dot: '#16a34a', text: '#166534', target: 'energy' },
-          { label: 'Water & Utilities', status: 'Normal', bg: '#f0fdfa', border: '#99f6e4', dot: '#0d9488', text: '#115e59', target: 'water' },
-          { label: 'Sensors', status: 'All Active', bg: '#f0fdf4', border: '#bbf7d0', dot: '#16a34a', text: '#166534', target: 'fleet' },
-        ].map((pill) => (
-          <button
-            key={pill.label}
-            type="button"
-            onClick={() => onNavigateTab?.(pill.target)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 14px',
-              borderRadius: 10,
-              border: `1px solid ${pill.border}`,
-              background: pill.bg,
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: pill.dot, flexShrink: 0 }} />
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>{pill.label}</span>
-            <span style={{ fontSize: 12, color: pill.text, fontWeight: 600 }}>{pill.status}</span>
-          </button>
-        ))}
-      </div>
-
+      {/* Subsystem Health & Insights (2x2 Donut Ring Cards) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 18 }}>
         {[
           {
@@ -1734,6 +2017,17 @@ export default function ExecutiveDashboardView({
                     strokeDashoffset={circ * 0.25}
                     strokeLinecap="round"
                   />
+                  <text
+                    x="32"
+                    y="36"
+                    textAnchor="middle"
+                    fontSize="12.5"
+                    fontWeight="800"
+                    fill="#0f172a"
+                    className="mono"
+                  >
+                    {sub.pct}%
+                  </text>
                 </svg>
 
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>

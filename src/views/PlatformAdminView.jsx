@@ -93,6 +93,8 @@ export default function PlatformAdminView({ activeSubPage: rawSubPage = 'org-acc
     created: '',
   });
   const [selectedRma, setSelectedRma] = useState(null);
+  const [hoveredWoIdx, setHoveredWoIdx] = useState(null);
+  const [selectedWoIdx, setSelectedWoIdx] = useState(null);
   const [vendors, setVendors] = useState([
     {
       name: 'Schneider Electric',
@@ -4771,31 +4773,69 @@ export default function PlatformAdminView({ activeSubPage: rawSubPage = 'org-acc
                           </div>
                         </div>
 
-                        <svg viewBox="0 0 460 220" style={{ width: '100%', height: 220, display: 'block' }}>
-                          {[0, 100, 200, 300, 400, 450].map((t) => {
-                            const y = 185 - (t / 450) * 165;
+                        <div style={{ position: 'relative' }} onMouseLeave={() => setHoveredWoIdx(null)}>
+                          {(() => {
+                            const woIdx = hoveredWoIdx != null ? hoveredWoIdx : selectedWoIdx;
+                            const woItem = woIdx != null ? perfMonths[woIdx] : null;
+                            if (!woItem) return null;
                             return (
-                              <g key={t}>
-                                <line x1="36" y1={y} x2="450" y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-                                <text x="30" y={y + 4} textAnchor="end" fontSize="9.5" fill="#64748b">{t}</text>
-                              </g>
+                              <div
+                                style={{
+                                  position: 'absolute',
+                                  top: 4,
+                                  right: 8,
+                                  zIndex: 4,
+                                  background: '#0f172a',
+                                  color: '#f8fafc',
+                                  padding: '5px 10px',
+                                  borderRadius: 8,
+                                  fontSize: 11,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 10,
+                                  boxShadow: '0 4px 12px rgba(15,23,42,0.18)',
+                                  pointerEvents: 'none',
+                                }}
+                              >
+                                <span style={{ color: '#94a3b8', fontWeight: 600 }}>{woItem.m}</span>
+                                <span className="mono" style={{ color: '#60a5fa', fontWeight: 700 }}>Done {woItem.completed}</span>
+                                <span className="mono" style={{ color: '#34d399', fontWeight: 700 }}>SLA {woItem.sla}</span>
+                                <span className="mono" style={{ color: '#f87171', fontWeight: 700 }}>Overdue {woItem.overdue}</span>
+                              </div>
                             );
-                          })}
-                          {perfMonths.map((pm, idx) => {
-                            const xBase = 54 + idx * 66;
-                            const hComp = (pm.completed / 450) * 165;
-                            const hSla = (pm.sla / 450) * 165;
-                            const hOver = (pm.overdue / 450) * 165;
-                            return (
-                              <g key={pm.m}>
-                                <rect x={xBase} y={185 - hComp} width="14" height={hComp} rx="3" fill="#2563eb" />
-                                <rect x={xBase + 16} y={185 - hSla} width="14" height={hSla} rx="3" fill="#10b981" />
-                                <rect x={xBase + 32} y={185 - hOver} width="14" height={hOver} rx="3" fill="#dc2626" />
-                                <text x={xBase + 23} y="205" textAnchor="middle" fontSize="10.5" fill="#64748b">{pm.m}</text>
-                              </g>
-                            );
-                          })}
-                        </svg>
+                          })()}
+                          <svg viewBox="0 0 460 220" style={{ width: '100%', height: 'auto', display: 'block', cursor: 'pointer' }}>
+                            {[0, 100, 200, 300, 400, 450].map((t) => {
+                              const y = 185 - (t / 450) * 165;
+                              return (
+                                <g key={t}>
+                                  <line x1="36" y1={y} x2="450" y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                                  <text x="30" y={y + 4} textAnchor="end" fontSize="9.5" fill="#64748b">{t}</text>
+                                </g>
+                              );
+                            })}
+                            {perfMonths.map((pm, idx) => {
+                              const xBase = 54 + idx * 66;
+                              const hComp = (pm.completed / 450) * 165;
+                              const hSla = (pm.sla / 450) * 165;
+                              const hOver = (pm.overdue / 450) * 165;
+                              const isActive = (hoveredWoIdx != null ? hoveredWoIdx : selectedWoIdx) === idx;
+                              return (
+                                <g
+                                  key={pm.m}
+                                  onMouseEnter={() => setHoveredWoIdx(idx)}
+                                  onClick={() => setSelectedWoIdx((prev) => (prev === idx ? null : idx))}
+                                >
+                                  <rect x={xBase - 6} y="16" width="58" height="172" rx="6" fill={isActive ? 'rgba(37,99,235,0.07)' : 'transparent'} />
+                                  <rect x={xBase} y={185 - hComp} width="14" height={hComp} rx="3" fill="#2563eb" />
+                                  <rect x={xBase + 16} y={185 - hSla} width="14" height={hSla} rx="3" fill="#10b981" />
+                                  <rect x={xBase + 32} y={185 - hOver} width="14" height={hOver} rx="3" fill="#dc2626" />
+                                  <text x={xBase + 23} y="205" textAnchor="middle" fontSize="10.5" fill={isActive ? '#0f172a' : '#64748b'} fontWeight={isActive ? 700 : 400}>{pm.m}</text>
+                                </g>
+                              );
+                            })}
+                          </svg>
+                        </div>
                         <div style={{ display: 'flex', justifyContent: 'center', gap: 18, fontSize: 12, marginTop: 8 }}>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                             <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#2563eb' }} /> Completed

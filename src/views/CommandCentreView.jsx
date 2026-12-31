@@ -132,103 +132,135 @@ export default function CommandCentreView({
 
       {/* Device Fleet Summary Cards (Total / Active / Inactive) */}
       <section className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }} aria-label="Device Fleet Counts">
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Total Devices</span>
-            <span className="kpi-icon"><Cpu size={16} /></span>
+        {[
+          {
+            label: 'Total Devices',
+            icon: <Cpu size={16} />,
+            value: totalDevices,
+            valueColor: undefined,
+            sub: 'Meters, chillers, AHUs, pumps & lighting zones',
+            subClass: '',
+            target: ['fleet', 'devices'],
+          },
+          {
+            label: 'Active Devices',
+            icon: <CheckCircle2 size={16} />,
+            value: activeDevices,
+            valueColor: 'var(--accent-strong)',
+            sub: `${Math.round((activeDevices / totalDevices) * 100)}% online & reporting`,
+            subClass: 'good',
+            target: ['fleet', 'devices'],
+          },
+          {
+            label: 'Inactive / Standby Devices',
+            icon: <BellRing size={16} />,
+            iconClass: 'alert',
+            value: inactiveDevices,
+            valueColor: '#b45309',
+            sub: 'Standby chillers, backup DG, off-schedule zones',
+            subClass: '',
+            target: ['fleet', 'devices'],
+          },
+        ].map((card) => (
+          <div
+            key={card.label}
+            className="kpi-card kpi-card-clickable"
+            role="button"
+            tabIndex={0}
+            onClick={() => onNavigateTab && onNavigateTab(...card.target)}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && onNavigateTab) {
+                e.preventDefault();
+                onNavigateTab(...card.target);
+              }
+            }}
+          >
+            <div className="kpi-top">
+              <span className="kpi-label">{card.label}</span>
+              <span className={`kpi-icon ${card.iconClass || ''}`}>{card.icon}</span>
+            </div>
+            <div className="kpi-value mono" style={card.valueColor ? { color: card.valueColor } : undefined}>
+              {card.value}
+            </div>
+            <div className={`kpi-sub ${card.subClass}`}>{card.sub}</div>
           </div>
-          <div className="kpi-value mono">{totalDevices}</div>
-          <div className="kpi-sub">Meters, chillers, AHUs, pumps &amp; lighting zones</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Active Devices</span>
-            <span className="kpi-icon"><CheckCircle2 size={16} /></span>
-          </div>
-          <div className="kpi-value mono" style={{ color: 'var(--accent-strong)' }}>
-            {activeDevices}
-          </div>
-          <div className="kpi-sub good">
-            {Math.round((activeDevices / totalDevices) * 100)}% online &amp; reporting
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Inactive / Standby Devices</span>
-            <span className="kpi-icon alert"><BellRing size={16} /></span>
-          </div>
-          <div className="kpi-value mono" style={{ color: '#b45309' }}>
-            {inactiveDevices}
-          </div>
-          <div className="kpi-sub">Standby chillers, backup DG, off-schedule zones</div>
-        </div>
+        ))}
       </section>
 
       {/* Site-Wide Live KPI Strip */}
       <section className="kpi-grid" aria-label="Facility Live KPIs">
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Live Power Demand</span>
-            <span className="kpi-icon"><Zap size={16} /></span>
+        {[
+          {
+            label: 'Live Power Demand',
+            icon: <Zap size={16} />,
+            value: `${livePower.toLocaleString()} kW`,
+            sub: `${Math.round((livePower / k.peakKw) * 100)}% of ${k.peakKw} kW contract limit`,
+            subClass: '',
+            target: ['energy', 'load'],
+          },
+          {
+            label: "Today's Energy",
+            icon: <Cpu size={16} />,
+            value: `${k.todayKwh.toLocaleString()} kWh`,
+            sub: k.baselineDiff,
+            subClass: 'good',
+            target: ['energy', 'energy-consumption'],
+          },
+          {
+            label: 'Solar & Renewable',
+            icon: <Sun size={16} />,
+            value: `${k.solarPct}%`,
+            sub: `${k.solarKw} kW active generation`,
+            subClass: 'good',
+            target: ['energy', 'renewables'],
+          },
+          {
+            label: 'Indoor Air Quality',
+            icon: <Thermometer size={16} />,
+            value: `${k.iaqCo2} ppm`,
+            sub: `${k.iaqTemp} °C • ${k.iaqRh}% RH (Optimal)`,
+            subClass: '',
+            target: ['hvac', 'iaq'],
+          },
+          {
+            label: 'Water & Tank Level',
+            icon: <Droplets size={16} />,
+            value: `${k.tankPct}%`,
+            sub: `${k.waterFlow} L/min flow • No leaks`,
+            subClass: '',
+            target: ['water'],
+          },
+          {
+            label: 'Active Alerts',
+            icon: <BellRing size={16} />,
+            iconClass: unackCount > 0 ? 'alert' : '',
+            value: unackCount,
+            sub: unackCount > 0 ? 'Requires operator review' : 'All alerts acknowledged',
+            subClass: unackCount > 0 ? 'warn' : 'good',
+            target: ['dashboard', 'alarms-overview'],
+          },
+        ].map((card) => (
+          <div
+            key={card.label}
+            className="kpi-card kpi-card-clickable"
+            role="button"
+            tabIndex={0}
+            onClick={() => onNavigateTab && onNavigateTab(...card.target)}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && onNavigateTab) {
+                e.preventDefault();
+                onNavigateTab(...card.target);
+              }
+            }}
+          >
+            <div className="kpi-top">
+              <span className="kpi-label">{card.label}</span>
+              <span className={`kpi-icon ${card.iconClass || ''}`}>{card.icon}</span>
+            </div>
+            <div className="kpi-value mono">{card.value}</div>
+            <div className={`kpi-sub ${card.subClass}`}>{card.sub}</div>
           </div>
-          <div className="kpi-value mono">{livePower.toLocaleString()} kW</div>
-          <div className="kpi-sub">
-            {Math.round((livePower / k.peakKw) * 100)}% of {k.peakKw} kW contract limit
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Today&apos;s Energy</span>
-            <span className="kpi-icon"><Cpu size={16} /></span>
-          </div>
-          <div className="kpi-value mono">{k.todayKwh.toLocaleString()} kWh</div>
-          <div className="kpi-sub good">{k.baselineDiff}</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Solar &amp; Renewable</span>
-            <span className="kpi-icon"><Sun size={16} /></span>
-          </div>
-          <div className="kpi-value mono">{k.solarPct}%</div>
-          <div className="kpi-sub good">{k.solarKw} kW active generation</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Indoor Air Quality</span>
-            <span className="kpi-icon"><Thermometer size={16} /></span>
-          </div>
-          <div className="kpi-value mono">{k.iaqCo2} ppm</div>
-          <div className="kpi-sub">
-            {k.iaqTemp} °C • {k.iaqRh}% RH (Optimal)
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Water &amp; Tank Level</span>
-            <span className="kpi-icon"><Droplets size={16} /></span>
-          </div>
-          <div className="kpi-value mono">{k.tankPct}%</div>
-          <div className="kpi-sub">{k.waterFlow} L/min flow • No leaks</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Active Alerts</span>
-            <span className={`kpi-icon ${unackCount > 0 ? 'alert' : ''}`}>
-              <BellRing size={16} />
-            </span>
-          </div>
-          <div className="kpi-value mono">{unackCount}</div>
-          <div className={`kpi-sub ${unackCount > 0 ? 'warn' : 'good'}`}>
-            {unackCount > 0 ? 'Requires operator review' : 'All alerts acknowledged'}
-          </div>
-        </div>
+        ))}
       </section>
 
       {/* Section 01: 10 Product Capabilities */}

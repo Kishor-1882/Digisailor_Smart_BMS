@@ -87,6 +87,10 @@ export default function HvacEnvironmentView({
   const [ahuSearch, setAhuSearch] = useState('');
   const [plantPage, setPlantPage] = useState(1);
   const [ahuPage, setAhuPage] = useState(1);
+  const [hoveredTempIdx, setHoveredTempIdx] = useState(null);
+  const [selectedTempIdx, setSelectedTempIdx] = useState(null);
+  const [hoveredRtIdx, setHoveredRtIdx] = useState(null);
+  const [selectedRtIdx, setSelectedRtIdx] = useState(null);
   const [iaqFilter, setIaqFilter] = useState('All');
   const [selectedChillerId, setSelectedChillerId] = useState('CH-01');
   const [selectedAhuId, setSelectedAhuId] = useState('AHU-01');
@@ -184,6 +188,18 @@ export default function HvacEnvironmentView({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Header */}
       <section className="section-card">
+        {(page === 'plant-detail' || page === 'ahu-detail') && (
+          <div style={{ marginBottom: 12 }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '5px 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={() => setPage(page === 'plant-detail' ? 'plant' : 'ahu')}
+            >
+              <ArrowLeft size={14} /> {page === 'plant-detail' ? 'Back to Chiller Plant' : 'Back to AHU Fleet'}
+            </button>
+          </div>
+        )}
         <div className="section-header" style={{ marginBottom: 0 }}>
           <div>
             <div className="section-eyebrow">
@@ -454,14 +470,6 @@ export default function HvacEnvironmentView({
         <section className="section-card">
           <div className="section-header">
             <div>
-              <button
-                type="button"
-                className="btn btn-outline"
-                style={{ marginBottom: 12, padding: '5px 10px', fontSize: 12 }}
-                onClick={() => setPage('plant')}
-              >
-                <ArrowLeft size={14} /> Back to Chiller Plant
-              </button>
               <div className="section-eyebrow">EQUIPMENT DETAIL PAGE • {selectedChiller.protocol}</div>
               <h2 className="section-title">
                 {selectedChiller.id} — {selectedChiller.name}
@@ -611,14 +619,6 @@ export default function HvacEnvironmentView({
         <section className="section-card">
           <div className="section-header">
             <div>
-              <button
-                type="button"
-                className="btn btn-outline"
-                style={{ marginBottom: 12, padding: '5px 10px', fontSize: 12 }}
-                onClick={() => setPage('ahu')}
-              >
-                <ArrowLeft size={14} /> Back to AHU Fleet
-              </button>
               <div className="section-eyebrow">AHU DETAIL CONSOLE</div>
               <h2 className="section-title">
                 {selectedAhu.id} — {selectedAhu.zone}
@@ -1414,34 +1414,97 @@ export default function HvacEnvironmentView({
                 <div>
                   <h2 className="section-title" style={{ marginBottom: 2 }}>Temperature Chart</h2>
                   <p className="section-subtitle">
-                    {primaryDev ? `${primaryDev.id} • 15 min interval trend` : 'Select a device above'}
+                    {primaryDev ? `${primaryDev.id} • 15 min interval trend — hover or click to pin` : 'Select a device above'}
                   </p>
                 </div>
               </div>
-              <svg viewBox="0 0 1000 205" style={{ width: '100%', height: 220, background: '#f8fafc', borderRadius: 10, border: '1px solid var(--border)' }}>
-                {[35, 75, 115, 155].map((y) => (
-                  <line key={y} x1="45" y1={y} x2="975" y2={y} stroke="#e2e8f0" strokeWidth="1" />
-                ))}
-                <text x="8" y="38" fontSize="10" fill="#64748b">32°C</text>
-                <text x="8" y="78" fontSize="10" fill="#64748b">26°C</text>
-                <text x="8" y="118" fontSize="10" fill="#64748b">20°C</text>
-                <text x="8" y="158" fontSize="10" fill="#64748b">14°C</text>
-                {metricDefs.map((m) =>
-                  rtMetrics[m.key] ? (
-                    <polyline
-                      key={m.key}
-                      fill="none"
-                      stroke={m.color}
-                      strokeWidth="2.5"
-                      strokeDasharray={m.key === 'setpoint' ? '6 4' : undefined}
-                      points={toPolyline(m.points)}
-                    />
-                  ) : null
-                )}
-                {['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00', '23:45'].map((t, i) => (
-                  <text key={t} x={45 + (i / 8) * 910} y="196" fontSize="10" fill="#64748b">{t}</text>
-                ))}
-              </svg>
+              {(() => {
+                const tempTimeLabels = ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00', '23:45'];
+                const tempDisplayIdx = hoveredTempIdx != null ? hoveredTempIdx : selectedTempIdx;
+                const ptCount = metricDefs[0]?.points?.length || 9;
+                const activeTempX = tempDisplayIdx != null ? 45 + (tempDisplayIdx / Math.max(1, ptCount - 1)) * 910 : null;
+                const activeTempLabel = tempDisplayIdx != null ? tempTimeLabels[Math.min(tempTimeLabels.length - 1, Math.round((tempDisplayIdx / Math.max(1, ptCount - 1)) * (tempTimeLabels.length - 1)))] : '';
+                return (
+                  <div
+                    style={{ position: 'relative', cursor: 'crosshair' }}
+                    onMouseLeave={() => setHoveredTempIdx(null)}
+                  >
+                    {tempDisplayIdx != null && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          right: 12,
+                          zIndex: 4,
+                          background: '#0f172a',
+                          color: '#f8fafc',
+                          padding: '5px 11px',
+                          borderRadius: 8,
+                          fontSize: 11.5,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          flexWrap: 'wrap',
+                          boxShadow: '0 4px 12px rgba(15,23,42,0.18)',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <span style={{ color: '#94a3b8', fontWeight: 600 }}>
+                          {activeTempLabel}{hoveredTempIdx == null && selectedTempIdx != null ? ' (Pinned)' : ''}
+                        </span>
+                        {metricDefs.filter((m) => rtMetrics[m.key]).map((m) => (
+                          <span key={m.key} className="mono" style={{ color: m.color, fontWeight: 700 }}>
+                            {m.label.split(' ')[0]} {m.points[tempDisplayIdx]}°C
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <svg viewBox="0 0 1000 205" style={{ width: '100%', height: 'auto', background: '#f8fafc', borderRadius: 10, border: '1px solid var(--border)', display: 'block' }}>
+                      {[35, 75, 115, 155].map((y) => (
+                        <line key={y} x1="45" y1={y} x2="975" y2={y} stroke="#e2e8f0" strokeWidth="1" />
+                      ))}
+                      <text x="8" y="38" fontSize="10" fill="#64748b">32°C</text>
+                      <text x="8" y="78" fontSize="10" fill="#64748b">26°C</text>
+                      <text x="8" y="118" fontSize="10" fill="#64748b">20°C</text>
+                      <text x="8" y="158" fontSize="10" fill="#64748b">14°C</text>
+                      {metricDefs.map((m) =>
+                        rtMetrics[m.key] ? (
+                          <polyline
+                            key={m.key}
+                            fill="none"
+                            stroke={m.color}
+                            strokeWidth="2.5"
+                            strokeDasharray={m.key === 'setpoint' ? '6 4' : undefined}
+                            points={toPolyline(m.points)}
+                          />
+                        ) : null
+                      )}
+                      {activeTempX != null && (
+                        <line x1={activeTempX} y1="25" x2={activeTempX} y2="175" stroke="#94a3b8" strokeDasharray="3 3" strokeWidth="1.5" />
+                      )}
+                      {Array.from({ length: ptCount }, (_, idx) => {
+                        const sliceW = 910 / ptCount;
+                        const x = 45 + (idx / Math.max(1, ptCount - 1)) * 910;
+                        return (
+                          <rect
+                            key={idx}
+                            x={x - sliceW / 2}
+                            y="20"
+                            width={sliceW}
+                            height="160"
+                            fill="transparent"
+                            onMouseEnter={() => setHoveredTempIdx(idx)}
+                            onClick={() => setSelectedTempIdx((prev) => (prev === idx ? null : idx))}
+                          />
+                        );
+                      })}
+                      {tempTimeLabels.map((t, i) => (
+                        <text key={t} x={45 + (i / 8) * 910} y="196" fontSize="10" fill="#64748b">{t}</text>
+                      ))}
+                    </svg>
+                  </div>
+                );
+              })()}
             </section>
           </>
         );
@@ -1488,7 +1551,7 @@ export default function HvacEnvironmentView({
             <section className="section-card" style={{ marginBottom: 0, padding: '18px 20px' }}>
               <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 2 }}>Avg Efficiency by Mode</div>
               <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 12 }}>Efficiency (%)</div>
-              <svg viewBox="0 0 300 185" style={{ width: '100%', height: 175 }}>
+              <svg viewBox="0 0 300 185" style={{ width: '100%', height: 'auto', display: 'block' }}>
                 {[30, 65, 100, 135].map((y) => (
                   <line key={y} x1="34" y1={y} x2="285" y2={y} stroke="#e2e8f0" strokeWidth="1" />
                 ))}
@@ -1548,7 +1611,7 @@ export default function HvacEnvironmentView({
             <section className="section-card" style={{ marginBottom: 0, padding: '18px 20px' }}>
               <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 2 }}>Wasted Hours by Mode</div>
               <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 12 }}>Hours wasted across modes</div>
-              <svg viewBox="0 0 300 190" style={{ width: '100%', height: 185 }}>
+              <svg viewBox="0 0 300 190" style={{ width: '100%', height: 'auto', display: 'block' }}>
                 {[25, 65, 105, 145].map((y) => (
                   <line key={y} x1="36" y1={y} x2="285" y2={y} stroke="#e2e8f0" strokeWidth="1" />
                 ))}
@@ -1590,12 +1653,12 @@ export default function HvacEnvironmentView({
           ? (activeTrendDevices.reduce((s, d) => s + d.hrs, 0) / activeTrendDevices.length).toFixed(2)
           : '0.00';
         const totalKwh = activeTrendDevices.reduce((s, d) => s + d.kwh, 0);
-        const rtW = 960;
-        const rtH = 210;
-        const rtPadL = 44;
-        const rtPadR = 16;
-        const rtPadT = 14;
-        const rtPadB = 28;
+        const rtW = 1280;
+        const rtH = 250;
+        const rtPadL = 48;
+        const rtPadR = 20;
+        const rtPadT = 16;
+        const rtPadB = 30;
         const rtPlotW = rtW - rtPadL - rtPadR;
         const rtPlotH = rtH - rtPadT - rtPadB;
         const coolCurve = [3, 22, 22, 7, 7, 20, 17, 2, 2, 16, 19, 3, 2, 18, 16, 2, 2, 25, 19, 4, 3, 6, 12, 7, 3, 9, 15, 8, 1];
@@ -1621,7 +1684,22 @@ export default function HvacEnvironmentView({
         const heatLine = rtSmooth(heatPts);
         const coolArea = `${coolLine} L ${coolPts[coolPts.length - 1][0].toFixed(1)},${rtPadT + rtPlotH} L ${coolPts[0][0].toFixed(1)},${rtPadT + rtPlotH} Z`;
         const ventArea = `${ventLine} L ${ventPts[ventPts.length - 1][0].toFixed(1)},${rtPadT + rtPlotH} L ${ventPts[0][0].toFixed(1)},${rtPadT + rtPlotH} Z`;
-        const rtLabels = ['May 18 13', 'May 19 01', 'May 19 13', 'May 20 01', 'May 20 13', 'May 21 01', 'May 21 13', 'May 22 01', 'May 22 13', 'May 23 01', 'May 23 13', 'May 24 01', 'May 24 13', 'May 25 01', 'May 25 13'];
+        const rtLabels = Array.from({ length: 8 }, (_, i) => {
+          const d = new Date(Date.now() - (6 - i * (6 / 7)) * 24 * 60 * 60 * 1000);
+          return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+        });
+        const rtDisplayIdx = hoveredRtIdx != null ? hoveredRtIdx : selectedRtIdx;
+        const activeRtPt = rtDisplayIdx != null ? {
+          idx: rtDisplayIdx,
+          pinned: hoveredRtIdx == null && selectedRtIdx != null,
+          x: coolPts[rtDisplayIdx][0],
+          coolY: coolPts[rtDisplayIdx][1],
+          ventY: ventPts[rtDisplayIdx][1],
+          cool: coolCurve[rtDisplayIdx],
+          vent: ventCurve[rtDisplayIdx],
+          heat: heatCurve[rtDisplayIdx],
+          label: rtLabels[Math.min(rtLabels.length - 1, Math.round((rtDisplayIdx / (coolCurve.length - 1)) * (rtLabels.length - 1)))],
+        } : null;
 
         return (
           <>
@@ -1658,8 +1736,46 @@ export default function HvacEnvironmentView({
                 ))}
               </div>
 
-              <div style={{ width: '100%', overflowX: 'auto' }}>
-                <svg viewBox={`0 0 ${rtW} ${rtH}`} style={{ width: '100%', minWidth: 680, height: 220, display: 'block' }}>
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  background: '#f8fafc',
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  padding: '10px 8px 4px',
+                  cursor: 'crosshair',
+                }}
+                onMouseLeave={() => setHoveredRtIdx(null)}
+              >
+                {activeRtPt && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 12,
+                      zIndex: 4,
+                      background: '#0f172a',
+                      color: '#f8fafc',
+                      padding: '5px 11px',
+                      borderRadius: 8,
+                      fontSize: 11.5,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      boxShadow: '0 4px 12px rgba(15,23,42,0.18)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <span style={{ color: '#94a3b8', fontWeight: 600 }}>
+                      {activeRtPt.label}{activeRtPt.pinned ? ' (Pinned)' : ''}
+                    </span>
+                    <span className="mono" style={{ color: '#60a5fa', fontWeight: 700 }}>Cooling {activeRtPt.cool}h</span>
+                    <span className="mono" style={{ color: '#34d399', fontWeight: 700 }}>Vent {activeRtPt.vent}h</span>
+                    <span className="mono" style={{ color: '#fb923c', fontWeight: 700 }}>Heat {activeRtPt.heat}h</span>
+                  </div>
+                )}
+                <svg viewBox={`0 0 ${rtW} ${rtH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
                   <defs>
                     <linearGradient id="rtCoolGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.28" />
@@ -1684,6 +1800,28 @@ export default function HvacEnvironmentView({
                   <path d={coolLine} fill="none" stroke="#3b82f6" strokeWidth="2.4" />
                   <path d={ventLine} fill="none" stroke="#10b981" strokeWidth="2.2" />
                   <path d={heatLine} fill="none" stroke="#ea580c" strokeWidth="2" />
+                  {activeRtPt && (
+                    <g>
+                      <line x1={activeRtPt.x} y1={rtPadT} x2={activeRtPt.x} y2={rtPadT + rtPlotH} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth="1.5" />
+                      <circle cx={activeRtPt.x} cy={activeRtPt.coolY} r="5" fill="#3b82f6" stroke="#fff" strokeWidth="2" />
+                      <circle cx={activeRtPt.x} cy={activeRtPt.ventY} r="4.5" fill="#10b981" stroke="#fff" strokeWidth="2" />
+                    </g>
+                  )}
+                  {coolPts.map((p, idx) => {
+                    const sliceW = rtPlotW / coolPts.length;
+                    return (
+                      <rect
+                        key={idx}
+                        x={p[0] - sliceW / 2}
+                        y={rtPadT}
+                        width={sliceW}
+                        height={rtPlotH}
+                        fill="transparent"
+                        onMouseEnter={() => setHoveredRtIdx(idx)}
+                        onClick={() => setSelectedRtIdx((prev) => (prev === idx ? null : idx))}
+                      />
+                    );
+                  })}
                   {rtLabels.map((lbl, i) => {
                     const x = rtPadL + (i / (rtLabels.length - 1)) * rtPlotW;
                     return (

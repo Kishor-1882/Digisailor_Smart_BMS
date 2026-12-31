@@ -1248,3 +1248,18 @@ body {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.kpi-card-clickable {
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.kpi-card-clickable:hover {
+  transform: translateY(-3px);
+  border-color: #16a34a;
+  box-shadow: 0 10px 22px -8px rgba(21, 128, 61, 0.22);
+}
+
+.kpi-card-clickable:active {
+  transform: translateY(-1px);
+}

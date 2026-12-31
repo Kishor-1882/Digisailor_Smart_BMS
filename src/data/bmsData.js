@@ -2,6 +2,7 @@ export const SIDEBAR_GROUPS = [
   {
     group: 'Operations',
     items: [
+      { id: 'overview', label: 'Command Centre', badge: 'Live', badgeType: 'live', ready: true },
       {
         id: 'dashboard',
         label: 'Executive Dashboard',
@@ -17,7 +18,6 @@ export const SIDEBAR_GROUPS = [
           { id: 'analytics-overview', label: 'Analytics Overview' },
         ],
       },
-      { id: 'overview', label: 'Command Centre', badge: 'Live', badgeType: 'live', ready: true },
       {
         id: 'energy',
         label: 'Energy Intelligence',

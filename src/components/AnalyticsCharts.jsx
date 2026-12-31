@@ -16,7 +16,7 @@ export function DonutChart({ title, subtitle, segments, centerLabel, centerValue
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: 16, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap', flex: 1 }}>
         <div style={{ position: 'relative', width: 140, height: 140, flexShrink: 0 }}>
           <svg viewBox="0 0 140 140" width="140" height="140" style={{ transform: 'rotate(-90deg)' }}>
             <circle
@@ -72,7 +72,7 @@ export function DonutChart({ title, subtitle, segments, centerLabel, centerValue
           )}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 120 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, flex: 1, minWidth: 160 }}>
           {segments.map((seg) => (
             <div
               key={seg.label}
@@ -82,8 +82,8 @@ export function DonutChart({ title, subtitle, segments, centerLabel, centerValue
                 <span className="dot-swatch" style={{ background: seg.color }} />
                 {seg.label}
               </span>
-              <span className="mono" style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                {seg.value}
+              <span className="mono" style={{ fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                {seg.displayValue ?? seg.value}
               </span>
             </div>
           ))}

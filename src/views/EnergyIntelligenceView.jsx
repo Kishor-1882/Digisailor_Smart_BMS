@@ -56,6 +56,10 @@ export default function EnergyIntelligenceView({
   const [unitPrice, setUnitPrice] = useState(8);
   const [timeframe, setTimeframe] = useState('24h');
   const [showBaseline, setShowBaseline] = useState(true);
+  const [hoveredPmIdx, setHoveredPmIdx] = useState(null);
+  const [selectedPmIdx, setSelectedPmIdx] = useState(null);
+  const [hoveredVfdIdx, setHoveredVfdIdx] = useState(null);
+  const [selectedVfdIdx, setSelectedVfdIdx] = useState(null);
   const [showSolar, setShowSolar] = useState(true);
   const [peakTableMode, setPeakTableMode] = useState('Table');
   const [phaseTableMode, setPhaseTableMode] = useState('Table');
@@ -1043,16 +1047,16 @@ export default function EnergyIntelligenceView({
                   ))}
                 </div>
 
-                <section className="analytics-3col">
+                <section style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }}>
                   <DonutChart
                     title="Cost Breakdown"
                     subtitle="Energy, Demand & PF Penalty split"
                     centerValue={`₹${(totalCostInr / 1000).toFixed(0)}k`}
                     centerLabel="Total"
                     segments={[
-                      { label: 'Energy Cost', value: 84, color: '#2563eb' },
-                      { label: 'Demand Cost', value: 14, color: '#f97316' },
-                      { label: 'PF Penalties', value: 2, color: '#dc2626' },
+                      { label: 'Energy Cost', value: 84, displayValue: `₹${((totalCostInr * 0.84) / 1000).toFixed(1)}k (84%)`, color: '#2563eb' },
+                      { label: 'Demand Cost', value: 14, displayValue: `₹${((totalCostInr * 0.14) / 1000).toFixed(1)}k (14%)`, color: '#f97316' },
+                      { label: 'PF Penalties', value: 2, displayValue: `₹${((totalCostInr * 0.02) / 1000).toFixed(1)}k (2%)`, color: '#dc2626' },
                     ]}
                   />
                   <DonutChart
@@ -1061,11 +1065,14 @@ export default function EnergyIntelligenceView({
                     centerValue="8.5%"
                     centerLabel="Saveable"
                     segments={[
-                      { label: 'PF Savings', value: 3, color: '#16a34a' },
-                      { label: 'Demand Savings', value: 6, color: '#06b6d4' },
-                      { label: 'Remaining Cost', value: 91, color: '#94a3b8' },
+                      { label: 'PF Savings', value: 3, displayValue: `₹${((totalCostInr * 0.03) / 1000).toFixed(1)}k (3%)`, color: '#16a34a' },
+                      { label: 'Demand Savings', value: 6, displayValue: `₹${((totalCostInr * 0.06) / 1000).toFixed(1)}k (6%)`, color: '#06b6d4' },
+                      { label: 'Remaining Cost', value: 91, displayValue: `₹${((totalCostInr * 0.91) / 1000).toFixed(1)}k (91%)`, color: '#94a3b8' },
                     ]}
                   />
+                </section>
+
+                <section>
                   <HorizontalBarList
                     title="Top Devices by Cost"
                     subtitle={`Total Cost (₹ at ₹${unitPrice}/kWh)`}
@@ -1073,13 +1080,13 @@ export default function EnergyIntelligenceView({
                     items={[...ENERGY_METERS_DETAILED]
                       .sort((a, b) => b.kwh - a.kwh)
                       .slice(0, 6)
-                      .map((m) => {
+                      .map((m, idx) => {
                         const cost = Math.round(m.kwh * scaleFactor * unitPrice);
                         return {
                           label: `${m.id} • ${m.name}`,
                           value: cost,
                           displayValue: `₹${cost.toLocaleString('en-IN')}`,
-                          color: '#dc2626',
+                          color: ['#2563eb', '#0d9488', '#16a34a', '#7c3aed', '#d97706', '#0284c7'][idx % 6],
                         };
                       })}
                   />
@@ -1921,12 +1928,12 @@ export default function EnergyIntelligenceView({
         ).toFixed(3);
         const estCostAll = Math.round(totalKwhAll * vfdKwhRate + maxMeterKw * vfdDemandRate);
         const potSavingsAll = Math.round(estCostAll * 0.14);
-        const pmW = 540;
-        const pmH = 195;
-        const pmPadL = 44;
-        const pmPadR = 14;
-        const pmPadT = 14;
-        const pmPadB = 26;
+        const pmW = 720;
+        const pmH = 235;
+        const pmPadL = 48;
+        const pmPadR = 16;
+        const pmPadT = 16;
+        const pmPadB = 30;
         const pmPlotW = pmW - pmPadL - pmPadR;
         const pmPlotH = pmH - pmPadT - pmPadB;
         const maxCurve = [28, 43, 46, 36, 34, 44, 38, 12, 31, 33, 44, 36, 24, 31, 43, 36, 12, 36, 46, 38, 28, 21, 27, 37, 29, 20, 27, 35, 39, 31, 34, 21];
@@ -1935,7 +1942,7 @@ export default function EnergyIntelligenceView({
         const pmPts = (arr) =>
           arr.map((v, i) => [
             pmPadL + (i / (arr.length - 1)) * pmPlotW,
-            pmPadT + pmPlotH - ((v - 5) / 45) * pmPlotH,
+            pmPadT + pmPlotH - (v / 50) * pmPlotH,
           ]);
         const pmSmooth = (pts) =>
           pts.reduce((acc, p, i, a) => {
@@ -1944,7 +1951,28 @@ export default function EnergyIntelligenceView({
             const cx = ((prev[0] + p[0]) / 2).toFixed(1);
             return `${acc} C ${cx},${prev[1].toFixed(1)} ${cx},${p[1].toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
           }, '');
-        const pmDates = ['May 18 13', 'May 19 09', 'May 20 05', 'May 21 01', 'May 21 21', 'May 22 17', 'May 23 13', 'May 24 09', 'May 25 05'];
+        const maxPmPts = pmPts(maxCurve);
+        const avgPmPts = pmPts(avgCurve);
+        const minPmPts = pmPts(minCurve);
+        const avgPmLine = pmSmooth(avgPmPts);
+        const avgPmArea = `${avgPmLine} L ${avgPmPts[avgPmPts.length - 1][0].toFixed(1)},${pmPadT + pmPlotH} L ${avgPmPts[0][0].toFixed(1)},${pmPadT + pmPlotH} Z`;
+        const pmDates = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(Date.now() - (6 - i) * 24 * 60 * 60 * 1000);
+          return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+        });
+        const pmDisplayIdx = hoveredPmIdx != null ? hoveredPmIdx : selectedPmIdx;
+        const activePmPt = pmDisplayIdx != null ? {
+          idx: pmDisplayIdx,
+          pinned: hoveredPmIdx == null && selectedPmIdx != null,
+          x: avgPmPts[pmDisplayIdx][0],
+          maxY: maxPmPts[pmDisplayIdx][1],
+          avgY: avgPmPts[pmDisplayIdx][1],
+          minY: minPmPts[pmDisplayIdx][1],
+          max: maxCurve[pmDisplayIdx],
+          avg: avgCurve[pmDisplayIdx],
+          min: minCurve[pmDisplayIdx],
+          label: pmDates[Math.min(pmDates.length - 1, Math.round((pmDisplayIdx / (avgCurve.length - 1)) * (pmDates.length - 1)))],
+        } : null;
 
         return (
           <>
@@ -2025,28 +2053,100 @@ export default function EnergyIntelligenceView({
               {/* 2-Column Charts Row */}
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 16, marginBottom: 18 }}>
                 <div className="phase-card" style={{ padding: 14 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 10 }}>Total Power Trend (kW)</div>
-                  <svg viewBox={`0 0 ${pmW} ${pmH}`} style={{ width: '100%', height: 190, display: 'block' }}>
-                    {[10, 20, 30, 40, 50].map((t) => {
-                      const y = pmPadT + pmPlotH - ((t - 5) / 45) * pmPlotH;
-                      return (
-                        <g key={t}>
-                          <line x1={pmPadL} y1={y} x2={pmW - pmPadR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-                          <text x={pmPadL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="#64748b">{t} kW</text>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>Total Power Trend (kW)</div>
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Hover or click to pin</span>
+                  </div>
+                  <div
+                    style={{
+                      position: 'relative',
+                      background: '#f8fafc',
+                      border: '1px solid var(--border)',
+                      borderRadius: 10,
+                      padding: '10px 8px 4px',
+                      cursor: 'crosshair',
+                    }}
+                    onMouseLeave={() => setHoveredPmIdx(null)}
+                  >
+                    {activePmPt && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          right: 10,
+                          zIndex: 4,
+                          background: '#0f172a',
+                          color: '#f8fafc',
+                          padding: '5px 10px',
+                          borderRadius: 7,
+                          fontSize: 11,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          boxShadow: '0 4px 10px rgba(15,23,42,0.18)',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <span style={{ color: '#94a3b8', fontWeight: 600 }}>
+                          {activePmPt.label}{activePmPt.pinned ? ' (Pinned)' : ''}
+                        </span>
+                        <span className="mono" style={{ color: '#fb923c', fontWeight: 700 }}>Max {activePmPt.max}</span>
+                        <span className="mono" style={{ color: '#60a5fa', fontWeight: 700 }}>Avg {activePmPt.avg}</span>
+                        <span className="mono" style={{ color: '#34d399', fontWeight: 700 }}>Min {activePmPt.min} kW</span>
+                      </div>
+                    )}
+                    <svg viewBox={`0 0 ${pmW} ${pmH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
+                      <defs>
+                        <linearGradient id="pmAvgGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.24" />
+                          <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
+                        </linearGradient>
+                      </defs>
+                      {[0, 10, 20, 30, 40, 50].map((t) => {
+                        const y = pmPadT + pmPlotH - (t / 50) * pmPlotH;
+                        return (
+                          <g key={t}>
+                            <line x1={pmPadL} y1={y} x2={pmW - pmPadR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                            <text x={pmPadL - 8} y={y + 4} textAnchor="end" fontSize="10.5" fill="#64748b">{t} kW</text>
+                          </g>
+                        );
+                      })}
+                      <path d={avgPmArea} fill="url(#pmAvgGrad)" />
+                      <path d={pmSmooth(maxPmPts)} fill="none" stroke="#ea580c" strokeWidth="2.2" strokeDasharray="5 4" />
+                      <path d={avgPmLine} fill="none" stroke="#2563eb" strokeWidth="2.6" />
+                      <path d={pmSmooth(minPmPts)} fill="none" stroke="#10b981" strokeWidth="2" strokeDasharray="3 3" />
+                      {activePmPt && (
+                        <g>
+                          <line x1={activePmPt.x} y1={pmPadT} x2={activePmPt.x} y2={pmPadT + pmPlotH} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth="1.4" />
+                          <circle cx={activePmPt.x} cy={activePmPt.maxY} r="4.5" fill="#ea580c" stroke="#fff" strokeWidth="1.8" />
+                          <circle cx={activePmPt.x} cy={activePmPt.avgY} r="5" fill="#2563eb" stroke="#fff" strokeWidth="1.8" />
+                          <circle cx={activePmPt.x} cy={activePmPt.minY} r="4" fill="#10b981" stroke="#fff" strokeWidth="1.8" />
                         </g>
-                      );
-                    })}
-                    <path d={pmSmooth(pmPts(maxCurve))} fill="none" stroke="#ea580c" strokeWidth="2" strokeDasharray="4 3" />
-                    <path d={pmSmooth(pmPts(avgCurve))} fill="none" stroke="#2563eb" strokeWidth="2.2" />
-                    <path d={pmSmooth(pmPts(minCurve))} fill="none" stroke="#10b981" strokeWidth="1.8" strokeDasharray="3 3" />
-                    {pmDates.map((d, idx) => {
-                      const x = pmPadL + (idx / (pmDates.length - 1)) * pmPlotW;
-                      return (
-                        <text key={d} x={x} y={pmH - 6} textAnchor="middle" fontSize="8.5" fill="#64748b">{d}</text>
-                      );
-                    })}
-                  </svg>
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: 16, fontSize: 11.5, marginTop: 6 }}>
+                      )}
+                      {avgPmPts.map((p, idx) => {
+                        const sliceW = pmPlotW / avgPmPts.length;
+                        return (
+                          <rect
+                            key={idx}
+                            x={p[0] - sliceW / 2}
+                            y={pmPadT}
+                            width={sliceW}
+                            height={pmPlotH}
+                            fill="transparent"
+                            onMouseEnter={() => setHoveredPmIdx(idx)}
+                            onClick={() => setSelectedPmIdx((prev) => (prev === idx ? null : idx))}
+                          />
+                        );
+                      })}
+                      {pmDates.map((d, idx) => {
+                        const x = pmPadL + (idx / (pmDates.length - 1)) * pmPlotW;
+                        return (
+                          <text key={d} x={x} y={pmH - 8} textAnchor="middle" fontSize="10.5" fill="#64748b">{d}</text>
+                        );
+                      })}
+                    </svg>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: 16, fontSize: 11.5, marginTop: 8 }}>
                     <span style={{ color: '#ea580c', fontWeight: 600 }}>--- Max Power</span>
                     <span style={{ color: '#2563eb', fontWeight: 600 }}>— Avg Power</span>
                     <span style={{ color: '#10b981', fontWeight: 600 }}>--- Min Power</span>
@@ -2671,13 +2771,16 @@ export default function EnergyIntelligenceView({
 
         const savedCurve = [12, 65, 56, 14, 16, 68, 52, 10, 14, 75, 54, 16, 16, 74, 56, 10, 14, 72, 50, 13, 11, 20, 12, 23, 4];
         const consumedCurve = [3, 27, 21, 3, 4, 26, 12, 1, 2, 18, 17, 2, 2, 19, 13, 1, 2, 20, 22, 2, 2, 5, 1, 7, 1];
-        const xLabels = ['May 18 13', 'May 19 01', 'May 19 13', 'May 20 01', 'May 20 13', 'May 21 01', 'May 21 13', 'May 22 01', 'May 22 13', 'May 23 01', 'May 23 13', 'May 24 01', 'May 24 13', 'May 25 01', 'May 25 13'];
-        const w = 960;
-        const h = 210;
-        const padL = 56;
-        const padR = 16;
-        const padT = 14;
-        const padB = 28;
+        const xLabels = Array.from({ length: 8 }, (_, i) => {
+          const d = new Date(Date.now() - (6 - i * (6 / 7)) * 24 * 60 * 60 * 1000);
+          return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+        });
+        const w = 1280;
+        const h = 250;
+        const padL = 62;
+        const padR = 20;
+        const padT = 16;
+        const padB = 30;
         const plotW = w - padL - padR;
         const plotH = h - padT - padB;
         const toPts = (arr) =>
@@ -2698,6 +2801,17 @@ export default function EnergyIntelligenceView({
         const consumedLine = smoothPath(consumedPts);
         const savedArea = `${savedLine} L ${savedPts[savedPts.length - 1][0].toFixed(1)},${padT + plotH} L ${savedPts[0][0].toFixed(1)},${padT + plotH} Z`;
         const consumedArea = `${consumedLine} L ${consumedPts[consumedPts.length - 1][0].toFixed(1)},${padT + plotH} L ${consumedPts[0][0].toFixed(1)},${padT + plotH} Z`;
+        const vfdDisplayIdx = hoveredVfdIdx != null ? hoveredVfdIdx : selectedVfdIdx;
+        const activeVfdPt = vfdDisplayIdx != null ? {
+          idx: vfdDisplayIdx,
+          pinned: hoveredVfdIdx == null && selectedVfdIdx != null,
+          x: savedPts[vfdDisplayIdx][0],
+          savedY: savedPts[vfdDisplayIdx][1],
+          consumedY: consumedPts[vfdDisplayIdx][1],
+          saved: savedCurve[vfdDisplayIdx],
+          consumed: consumedCurve[vfdDisplayIdx],
+          label: xLabels[Math.min(xLabels.length - 1, Math.round((vfdDisplayIdx / (savedCurve.length - 1)) * (xLabels.length - 1)))],
+        } : null;
 
         return (
           <>
@@ -2741,8 +2855,45 @@ export default function EnergyIntelligenceView({
               </div>
 
               {/* Dual Spline Chart */}
-              <div style={{ width: '100%', overflowX: 'auto' }}>
-                <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', minWidth: 680, height: 220, display: 'block' }}>
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  background: '#f8fafc',
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  padding: '10px 8px 4px',
+                  cursor: 'crosshair',
+                }}
+                onMouseLeave={() => setHoveredVfdIdx(null)}
+              >
+                {activeVfdPt && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 12,
+                      zIndex: 4,
+                      background: '#0f172a',
+                      color: '#f8fafc',
+                      padding: '5px 11px',
+                      borderRadius: 8,
+                      fontSize: 11.5,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      boxShadow: '0 4px 12px rgba(15,23,42,0.18)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <span style={{ color: '#94a3b8', fontWeight: 600 }}>
+                      {activeVfdPt.label}{activeVfdPt.pinned ? ' (Pinned)' : ''}
+                    </span>
+                    <span className="mono" style={{ color: '#34d399', fontWeight: 700 }}>Saved {activeVfdPt.saved} kWh</span>
+                    <span className="mono" style={{ color: '#60a5fa', fontWeight: 700 }}>Consumed {activeVfdPt.consumed} kWh</span>
+                  </div>
+                )}
+                <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
                   <defs>
                     <linearGradient id="vfdSavedGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
@@ -2768,6 +2919,28 @@ export default function EnergyIntelligenceView({
                   <path d={consumedArea} fill="url(#vfdConsumedGrad)" />
                   <path d={savedLine} fill="none" stroke="#10b981" strokeWidth="2.4" />
                   <path d={consumedLine} fill="none" stroke="#3b82f6" strokeWidth="2.2" />
+                  {activeVfdPt && (
+                    <g>
+                      <line x1={activeVfdPt.x} y1={padT} x2={activeVfdPt.x} y2={padT + plotH} stroke="#94a3b8" strokeDasharray="3 3" strokeWidth="1.5" />
+                      <circle cx={activeVfdPt.x} cy={activeVfdPt.savedY} r="5" fill="#10b981" stroke="#fff" strokeWidth="2" />
+                      <circle cx={activeVfdPt.x} cy={activeVfdPt.consumedY} r="4.5" fill="#3b82f6" stroke="#fff" strokeWidth="2" />
+                    </g>
+                  )}
+                  {savedPts.map((p, idx) => {
+                    const sliceW = plotW / savedPts.length;
+                    return (
+                      <rect
+                        key={idx}
+                        x={p[0] - sliceW / 2}
+                        y={padT}
+                        width={sliceW}
+                        height={plotH}
+                        fill="transparent"
+                        onMouseEnter={() => setHoveredVfdIdx(idx)}
+                        onClick={() => setSelectedVfdIdx((prev) => (prev === idx ? null : idx))}
+                      />
+                    );
+                  })}
                   {xLabels.map((lbl, i) => {
                     const x = padL + (i / (xLabels.length - 1)) * plotW;
                     return (

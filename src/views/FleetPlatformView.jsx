@@ -412,7 +412,7 @@ export default function FleetPlatformView({
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredSites.slice((sitePage - 1) * 5, sitePage * 5).map((s) => {
+                    {filteredSites.slice((sitePage - 1) * 10, sitePage * 10).map((s) => {
                       const ext = SITE_EXTRA[s.id] || { code: 'DIGI-000', health: 'Good', outsideTemp: 30.0, efficiency: '90%' };
                       return (
                         <tr
@@ -463,7 +463,7 @@ export default function FleetPlatformView({
               </div>
               <Pagination
                 totalItems={filteredSites.length}
-                pageSize={5}
+                pageSize={10}
                 currentPage={sitePage}
                 onPageChange={setSitePage}
               />
@@ -1232,7 +1232,7 @@ export default function FleetPlatformView({
                 </tr>
               </thead>
               <tbody>
-                {filteredDevices.slice((devPage - 1) * 7, devPage * 7).map((d) => (
+                {filteredDevices.slice((devPage - 1) * 10, devPage * 10).map((d) => (
                   <tr key={d.id}>
                     <td className="mono" style={{ fontWeight: 700, fontSize: 12 }}>{d.id}</td>
                     <td style={{ fontWeight: 700 }}>{d.name}</td>
@@ -1285,7 +1285,7 @@ export default function FleetPlatformView({
           </div>
           <Pagination
             totalItems={filteredDevices.length}
-            pageSize={7}
+            pageSize={10}
             currentPage={devPage}
             onPageChange={setDevPage}
           />
