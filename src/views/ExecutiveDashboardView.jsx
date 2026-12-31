@@ -45,6 +45,7 @@ export default function ExecutiveDashboardView({
   vertical,
   sites = TARGET_VERTICALS,
   events = [],
+  onAcknowledgeEvent,
   activeSubPage = 'home',
   onNavigateTab,
   liveTickOffset = 0,
@@ -54,6 +55,12 @@ export default function ExecutiveDashboardView({
   const [kwDemandRate, setKwDemandRate] = useState(350);
   const [showCostConfig, setShowCostConfig] = useState(false);
   const [maintRange, setMaintRange] = useState('30d');
+  const [analyticsMode, setAnalyticsMode] = useState('Quick');
+  const [analyticsRange, setAnalyticsRange] = useState('7D');
+  const [analyticsInterval, setAnalyticsInterval] = useState('4h');
+  const [alarmSearch, setAlarmSearch] = useState('');
+  const [alarmStatusFilter, setAlarmStatusFilter] = useState('active');
+  const [alarmSiteFilter, setAlarmSiteFilter] = useState('ALL');
   const k = vertical.kpis;
   const livePower = Math.max(0, Math.round(k.powerKw + liveTickOffset));
   const dailyKwh = Math.round(livePower * 18.4);
@@ -88,6 +95,259 @@ export default function ExecutiveDashboardView({
   const sitesClearPct = sites.length ? Math.round(((sites.length - sitesWithAlarms) / sites.length) * 100) : 100;
 
   const maxBar = Math.max(totalAlarms, 5);
+
+  if (activeSubPage === 'alarms-overview') {
+    const ackedCount = events.filter((e) => e.acknowledged).length;
+    const siteHealthList = sites.slice(0, 6).map((s, idx) => {
+      const isCurrent = s.id === vertical.id;
+      const crit = isCurrent ? criticalCount : idx === 1 ? 1 : 0;
+      const total = isCurrent ? totalAlarms : idx === 1 ? 1 : 0;
+      const score = total >= 3 ? 0 : total > 0 ? 80 : 100;
+      const rating = score === 0 ? 'Poor' : score >= 80 ? 'Excellent' : 'Good';
+      return { id: s.id, name: s.siteName, code: s.area, crit, total, score, rating };
+    });
+    const sitesAffected = siteHealthList.filter((s) => s.total > 0).length;
+    const criticalSites = siteHealthList.filter((s) => s.crit > 0).length;
+    const aq = alarmSearch.trim().toLowerCase();
+    const filteredAlarms = events.filter((ev) => {
+      const matchSt =
+        alarmStatusFilter === 'all' ||
+        (alarmStatusFilter === 'active' && !ev.acknowledged) ||
+        (alarmStatusFilter === 'acknowledged' && ev.acknowledged);
+      const matchQ =
+        !aq ||
+        (ev.title || '').toLowerCase().includes(aq) ||
+        (ev.detail || '').toLowerCase().includes(aq) ||
+        (ev.zone || '').toLowerCase().includes(aq);
+      const matchSite = alarmSiteFilter === 'ALL' || alarmSiteFilter === vertical.id;
+      return matchSt && matchQ && matchSite;
+    });
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <section className="section-card" style={{ padding: '16px 22px', marginBottom: 0 }}>
+          <div className="section-header" style={{ marginBottom: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 10,
+                  background: '#fef2f2',
+                  color: '#dc2626',
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                <BellRing size={19} />
+              </div>
+              <div>
+                <div className="section-eyebrow">REAL-TIME ALARM TELEMETRY</div>
+                <h1 className="section-title" style={{ fontSize: 22, marginBottom: 0 }}>
+                  Alarms Overview
+                </h1>
+                <p className="section-subtitle">
+                  Monitor building and equipment alarms in real-time
+                </p>
+              </div>
+            </div>
+            <span className="status-badge online">● Live • &lt; 1m ago</span>
+          </div>
+        </section>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '0.95fr 1.55fr', gap: 18, alignItems: 'start' }}>
+          {/* Left: Sites Health */}
+          <section className="section-card" style={{ marginBottom: 0 }}>
+            <div className="section-header" style={{ marginBottom: 10 }}>
+              <div className="section-eyebrow" style={{ marginBottom: 0 }}>SITES HEALTH</div>
+              {alarmSiteFilter !== 'ALL' && (
+                <button type="button" className="btn btn-outline" style={{ padding: '3px 8px', fontSize: 11 }} onClick={() => setAlarmSiteFilter('ALL')}>
+                  Show All
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 14, fontSize: 12, marginBottom: 14 }}>
+              <span>Sites Affected <strong className="mono">{sitesAffected}</strong></span>
+              <span style={{ color: '#dc2626' }}>Critical Sites <strong className="mono">{criticalSites}</strong></span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {siteHealthList.map((s) => {
+                const filledDots = Math.round(s.score / 20);
+                const selected = alarmSiteFilter === s.id;
+                return (
+                  <div
+                    key={s.id}
+                    onClick={() => setAlarmSiteFilter(selected ? 'ALL' : s.id)}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      border: selected ? '1.5px solid #166534' : '1px solid var(--border)',
+                      background: selected ? '#f0fdf4' : '#f8fafc',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: 13 }}>{s.name.split('—')[0].trim()}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{s.code}</div>
+                      </div>
+                      <span className="status-badge mono" style={{ fontSize: 11 }}>
+                        🔔 {s.total}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 11.5 }}>
+                      <div style={{ display: 'flex', gap: 3 }}>
+                        {[1, 2, 3, 4, 5].map((d) => (
+                          <span
+                            key={d}
+                            style={{
+                              width: 7,
+                              height: 7,
+                              borderRadius: '50%',
+                              background: d <= filledDots ? '#16a34a' : '#cbd5e1',
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <span className="mono" style={{ fontWeight: 700, color: s.score === 0 ? '#dc2626' : '#16a34a' }}>
+                        {s.score}/100
+                      </span>
+                      <span style={{ color: s.score === 0 ? '#dc2626' : '#16a34a', fontWeight: 600 }}>{s.rating}</span>
+                    </div>
+                    {s.crit > 0 && (
+                      <div style={{ marginTop: 8 }}>
+                        <span className="status-badge alert" style={{ fontSize: 11 }}>• {s.crit} Critical</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Right: Alarm Overview + Alarm List */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <section className="section-card" style={{ marginBottom: 0 }}>
+              <div className="section-header" style={{ marginBottom: 12 }}>
+                <div className="section-eyebrow" style={{ marginBottom: 0 }}>ALARM OVERVIEW</div>
+                <span style={{ fontSize: 11.5, color: '#16a34a', fontWeight: 600 }}>• less than a minute ago</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginBottom: 12 }}>
+                <div style={{ padding: '16px 12px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', textAlign: 'center' }}>
+                  <div className="mono" style={{ fontSize: 26, fontWeight: 800, color: '#dc2626' }}>{totalAlarms}</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#991b1b', marginTop: 4 }}>ACTIVE</div>
+                </div>
+                <div style={{ padding: '16px 12px', borderRadius: 10, background: '#fffbeb', border: '1px solid #fde68a', textAlign: 'center' }}>
+                  <div className="mono" style={{ fontSize: 26, fontWeight: 800, color: '#d97706' }}>{ackedCount}</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#92400e', marginTop: 4 }}>ACKNOWLEDGED</div>
+                </div>
+                <div style={{ padding: '16px 12px', borderRadius: 10, background: '#f8fafc', border: '1px solid var(--border)', textAlign: 'center' }}>
+                  <div className="mono" style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-primary)' }}>0</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginTop: 4 }}>SUPPRESSED</div>
+                </div>
+                <div style={{ padding: '10px 12px', borderRadius: 10, background: '#f8fafc', border: '1px solid var(--border)', textAlign: 'center' }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 4 }}>BY SEVERITY</div>
+                  <div className="mono" style={{ fontSize: 22, fontWeight: 800 }}>{events.length}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Total Events</div>
+                </div>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Total Alarms <strong className="mono" style={{ color: 'var(--text-primary)' }}>{events.length}</strong>
+              </div>
+            </section>
+
+            <section className="section-card" style={{ marginBottom: 0 }}>
+              <div className="section-header" style={{ marginBottom: 12 }}>
+                <div className="section-eyebrow" style={{ marginBottom: 0 }}>ALARM LIST</div>
+                <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  {filteredAlarms.length} of {events.length} alarms
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+                <input
+                  type="text"
+                  placeholder="Search alarms by name, device, site, or code..."
+                  value={alarmSearch}
+                  onChange={(e) => setAlarmSearch(e.target.value)}
+                  style={{ flex: 1, minWidth: 220, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 12.5 }}
+                />
+                <div className="filter-tabs">
+                  {[
+                    { id: 'active', label: `Active (${totalAlarms})` },
+                    { id: 'acknowledged', label: `Acknowledged (${ackedCount})` },
+                    { id: 'all', label: 'All' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`filter-tab ${alarmStatusFilter === f.id ? 'active' : ''}`}
+                      onClick={() => setAlarmStatusFilter(f.id)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {filteredAlarms.map((ev) => {
+                  const isCrit = ev.type === 'alert';
+                  return (
+                    <div
+                      key={ev.id}
+                      style={{
+                        padding: 14,
+                        borderRadius: 10,
+                        border: isCrit && !ev.acknowledged ? '1.5px solid #fca5a5' : '1px solid var(--border)',
+                        background: isCrit && !ev.acknowledged ? '#fef2f2' : '#f8fafc',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: 14 }}>{ev.title}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{ev.detail}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                          <span className={`status-badge ${isCrit ? 'alert' : 'warn'}`} style={{ fontSize: 10.5 }}>
+                            {isCrit ? 'CRITICAL' : 'WARNING'}
+                          </span>
+                          <span className={`status-badge ${ev.acknowledged ? 'online' : 'alert'}`} style={{ fontSize: 10.5 }}>
+                            {ev.acknowledged ? 'Acknowledged' : 'Active'}
+                          </span>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <span>📍 {vertical.siteName.split('—')[0].trim()} • {ev.zone} • {ev.time}</span>
+                        {!ev.acknowledged && onAcknowledgeEvent && (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ padding: '5px 12px', fontSize: 12 }}
+                            onClick={() => onAcknowledgeEvent(ev.id)}
+                          >
+                            <Eye size={13} /> Acknowledge
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {filteredAlarms.length === 0 && (
+                  <div style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)', fontSize: 13 }}>
+                    No alarms match the current filter.
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (activeSubPage === 'analytics-overview') {
     const hvacCards = [
@@ -201,6 +461,195 @@ export default function ExecutiveDashboardView({
             </div>
           </div>
         </section>
+
+        {/* Filter Toolbar (Quick / Custom + Ranges + Interval) */}
+        <section
+          className="section-card"
+          style={{
+            padding: '12px 18px',
+            marginBottom: 0,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'inline-flex', borderRadius: 8, border: '1px solid var(--border)', overflow: 'hidden' }}>
+              {['Quick', 'Custom'].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setAnalyticsMode(m)}
+                  style={{
+                    padding: '6px 12px',
+                    border: 'none',
+                    background: analyticsMode === m ? '#166534' : '#fff',
+                    color: analyticsMode === m ? '#fff' : 'var(--text-main)',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {['1H', '4H', '1D', '7D', '30D', '90D'].map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setAnalyticsRange(r)}
+                  style={{
+                    padding: '6px 11px',
+                    borderRadius: 7,
+                    border: analyticsRange === r ? '1.5px solid #166534' : '1px solid var(--border)',
+                    background: analyticsRange === r ? '#dcfce7' : '#fff',
+                    color: analyticsRange === r ? '#166534' : 'var(--text-main)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Interval:</span>
+            <select
+              value={analyticsInterval}
+              onChange={(e) => setAnalyticsInterval(e.target.value)}
+              style={{
+                padding: '6px 10px',
+                borderRadius: 7,
+                border: '1px solid var(--border)',
+                fontSize: 12.5,
+                fontWeight: 600,
+              }}
+            >
+              <option value="15m">15 Min</option>
+              <option value="1h">1 Hour</option>
+              <option value="4h">4 Hours</option>
+              <option value="1d">1 Day</option>
+            </select>
+          </div>
+        </section>
+
+        {/* Power Consumption Trend Card */}
+        {(() => {
+          const factor = analyticsRange === '1H' ? 0.85 : analyticsRange === '4H' ? 0.92 : analyticsRange === '1D' ? 0.96 : analyticsRange === '7D' ? 1 : analyticsRange === '30D' ? 1.08 : 1.15;
+          const avgKw = Math.round(14 * factor);
+          const minAvgKw = (7.1 * factor).toFixed(1);
+          const maxAvgKw = (32.6 * factor).toFixed(1);
+          const peakKw = (46.1 * factor).toFixed(1);
+          const aoW = 960;
+          const aoH = 205;
+          const aoPadL = 44;
+          const aoPadR = 16;
+          const aoPadT = 14;
+          const aoPadB = 28;
+          const aoPlotW = aoW - aoPadL - aoPadR;
+          const aoPlotH = aoH - aoPadT - aoPadB;
+          const maxC = [28, 43, 46, 36, 34, 44, 38, 12, 31, 33, 44, 36, 24, 31, 43, 36, 12, 36, 46, 38, 28, 21, 27, 37, 29, 20, 27, 35, 39, 31, 34, 21];
+          const avgC = [14, 27, 28, 15, 11, 25, 19, 6, 14, 15, 22, 16, 10, 14, 20, 15, 6, 16, 23, 17, 11, 7, 10, 15, 11, 8, 10, 14, 15, 10, 9, 8];
+          const minC = [8, 14, 10, 5, 5, 13, 8, 5, 6, 6, 13, 6, 5, 6, 13, 6, 5, 6, 12, 7, 5, 5, 5, 7, 5, 5, 5, 6, 6, 5, 6, 5];
+          const aoPts = (arr) =>
+            arr.map((v, i) => [
+              aoPadL + (i / (arr.length - 1)) * aoPlotW,
+              aoPadT + aoPlotH - ((v - 5) / 45) * aoPlotH,
+            ]);
+          const aoSmooth = (pts) =>
+            pts.reduce((acc, p, i, a) => {
+              if (i === 0) return `M ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+              const prev = a[i - 1];
+              const cx = ((prev[0] + p[0]) / 2).toFixed(1);
+              return `${acc} C ${cx},${prev[1].toFixed(1)} ${cx},${p[1].toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+            }, '');
+          const avgLine = aoSmooth(aoPts(avgC));
+          const avgPtsArr = aoPts(avgC);
+          const avgArea = `${avgLine} L ${avgPtsArr[avgPtsArr.length - 1][0].toFixed(1)},${aoPadT + aoPlotH} L ${avgPtsArr[0][0].toFixed(1)},${aoPadT + aoPlotH} Z`;
+          const aoDates = ['May 18 13', 'May 19 01', 'May 19 13', 'May 20 01', 'May 20 13', 'May 21 01', 'May 21 13', 'May 22 01', 'May 22 13', 'May 23 01', 'May 23 13', 'May 24 01', 'May 24 13', 'May 25 01', 'May 25 13'];
+
+          return (
+            <section className="section-card" style={{ marginBottom: 0 }}>
+              <div className="section-header" style={{ marginBottom: 14 }}>
+                <div>
+                  <div className="section-eyebrow">POWER CONSUMPTION TREND</div>
+                  <h2 className="section-title" style={{ marginBottom: 2 }}>Power Consumption Trend</h2>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Total customer power demand over time (kW)
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
+                {[
+                  { label: 'Avg Power', val: `${avgKw} kW`, color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+                  { label: 'Min Avg', val: `${minAvgKw} kW`, color: '#16a34a', bg: '#f0fdf4', border: '#bbf7d0' },
+                  { label: 'Max Avg', val: `${maxAvgKw} kW`, color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
+                  { label: 'Peak', val: `${peakKw} kW`, color: 'var(--text-primary)', bg: '#f8fafc', border: 'var(--border)' },
+                ].map((c) => (
+                  <div
+                    key={c.label}
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: 10,
+                      border: `1px solid ${c.border}`,
+                      background: c.bg,
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6 }}>{c.label}</div>
+                    <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: c.color }}>{c.val}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ width: '100%', overflowX: 'auto' }}>
+                <svg viewBox={`0 0 ${aoW} ${aoH}`} style={{ width: '100%', minWidth: 680, height: 215, display: 'block' }}>
+                  <defs>
+                    <linearGradient id="aoAvgGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.25" />
+                      <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
+                  {[10, 15, 20, 25, 30, 35, 40, 45, 50].map((tick) => {
+                    const y = aoPadT + aoPlotH - ((tick - 5) / 45) * aoPlotH;
+                    return (
+                      <g key={tick}>
+                        <line x1={aoPadL} y1={y} x2={aoW - aoPadR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                        <text x={aoPadL - 8} y={y + 4} textAnchor="end" fontSize="9.5" fill="#64748b">{tick} kW</text>
+                      </g>
+                    );
+                  })}
+                  <path d={avgArea} fill="url(#aoAvgGrad)" />
+                  <path d={aoSmooth(aoPts(maxC))} fill="none" stroke="#ea580c" strokeWidth="2.1" strokeDasharray="4 3" />
+                  <path d={avgLine} fill="none" stroke="#3b82f6" strokeWidth="2.4" />
+                  <path d={aoSmooth(aoPts(minC))} fill="none" stroke="#10b981" strokeWidth="1.9" strokeDasharray="3 3" />
+                  {aoDates.map((lbl, i) => {
+                    const x = aoPadL + (i / (aoDates.length - 1)) * aoPlotW;
+                    return (
+                      <text key={lbl} x={x} y={aoH - 6} textAnchor="middle" fontSize="9.5" fill="#64748b">{lbl}</text>
+                    );
+                  })}
+                </svg>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text-muted)' }}>
+                <span>Data points: 43</span>
+                <div style={{ display: 'flex', gap: 18 }}>
+                  <span style={{ color: '#ea580c', fontWeight: 600 }}>--- Max Power</span>
+                  <span style={{ color: '#2563eb', fontWeight: 600 }}>— Avg Power</span>
+                  <span style={{ color: '#10b981', fontWeight: 600 }}>--- Min Power</span>
+                </div>
+                <span>Interval: {analyticsInterval}</span>
+              </div>
+            </section>
+          );
+        })()}
 
         {renderGroup('HVAC Systems', hvacCards)}
         {renderGroup('Power Meters', powerCards)}
@@ -868,6 +1317,20 @@ export default function ExecutiveDashboardView({
       desc: 'OpenStreetMap fleet view, devices, templates & SOPs',
       icon: <Building2 size={17} color="#0f766e" />,
     },
+    {
+      id: 'admin',
+      sub: 'rma',
+      title: 'RMA (Return Merchandise)',
+      desc: 'Track warranty returns, device replacements & logistics',
+      icon: <Wrench size={17} color="#0284c7" />,
+    },
+    {
+      id: 'admin',
+      sub: 'fota',
+      title: 'FOTA (Firmware Over-the-Air)',
+      desc: 'Deploy firmware updates across COMMS, T8, T2 & CDC units',
+      icon: <Cpu size={17} color="#16a34a" />,
+    },
   ];
 
   const alarmRows = [
@@ -984,9 +1447,9 @@ export default function ExecutiveDashboardView({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {quickLaunchItems.map((item) => (
               <button
-                key={item.id}
+                key={`${item.id}-${item.sub || item.title}`}
                 type="button"
-                onClick={() => onNavigateTab?.(item.id)}
+                onClick={() => onNavigateTab?.(item.id, item.sub)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',

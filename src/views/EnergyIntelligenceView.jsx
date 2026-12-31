@@ -1885,8 +1885,197 @@ export default function EnergyIntelligenceView({
         const phasePctB = Math.round((phaseTotals.b / phaseSum) * 100);
         const phasePctC = Math.max(0, 100 - phasePctA - phasePctB);
 
+        const avgPfAll = (
+          ENERGY_METERS_DETAILED.reduce((s, m) => s + (m.pf || 0.96), 0) / Math.max(1, ENERGY_METERS_DETAILED.length)
+        ).toFixed(3);
+        const estCostAll = Math.round(totalKwhAll * vfdKwhRate + maxMeterKw * vfdDemandRate);
+        const potSavingsAll = Math.round(estCostAll * 0.14);
+        const pmW = 540;
+        const pmH = 195;
+        const pmPadL = 44;
+        const pmPadR = 14;
+        const pmPadT = 14;
+        const pmPadB = 26;
+        const pmPlotW = pmW - pmPadL - pmPadR;
+        const pmPlotH = pmH - pmPadT - pmPadB;
+        const maxCurve = [28, 43, 46, 36, 34, 44, 38, 12, 31, 33, 44, 36, 24, 31, 43, 36, 12, 36, 46, 38, 28, 21, 27, 37, 29, 20, 27, 35, 39, 31, 34, 21];
+        const avgCurve = [14, 27, 28, 15, 11, 25, 19, 6, 14, 15, 22, 16, 10, 14, 20, 15, 6, 16, 23, 17, 11, 7, 10, 15, 11, 8, 10, 14, 15, 10, 9, 8];
+        const minCurve = [4, 14, 11, 5, 5, 13, 8, 4, 5, 5, 13, 6, 5, 5, 13, 6, 4, 6, 12, 7, 5, 4, 5, 7, 5, 4, 5, 6, 6, 4, 5, 4];
+        const pmPts = (arr) =>
+          arr.map((v, i) => [
+            pmPadL + (i / (arr.length - 1)) * pmPlotW,
+            pmPadT + pmPlotH - ((v - 5) / 45) * pmPlotH,
+          ]);
+        const pmSmooth = (pts) =>
+          pts.reduce((acc, p, i, a) => {
+            if (i === 0) return `M ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+            const prev = a[i - 1];
+            const cx = ((prev[0] + p[0]) / 2).toFixed(1);
+            return `${acc} C ${cx},${prev[1].toFixed(1)} ${cx},${p[1].toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+          }, '');
+        const pmDates = ['May 18 13', 'May 19 09', 'May 20 05', 'May 21 01', 'May 21 21', 'May 22 17', 'May 23 13', 'May 24 09', 'May 25 05'];
+
         return (
           <>
+            <section className="section-card">
+              <div className="section-header" style={{ marginBottom: 12 }}>
+                <div>
+                  <div className="section-eyebrow">POWER METERS</div>
+                  <h2 className="section-title" style={{ marginBottom: 2 }}>Power Meters</h2>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Energy consumption, demand, and cost analysis
+                  </div>
+                </div>
+              </div>
+
+              {/* Cost Rates Bar */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 12,
+                  padding: '10px 14px',
+                  borderRadius: 10,
+                  background: '#f8fafc',
+                  border: '1px solid var(--border)',
+                  marginBottom: 16,
+                  fontSize: 12.5,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 700, color: '#d97706' }}>₹ Cost Rates:</span>
+                  <span>
+                    Energy:{' '}
+                    <strong className="mono" style={{ color: '#d97706' }}>₹{vfdKwhRate.toFixed(2)}/kWh</strong>
+                  </span>
+                  <span>
+                    Demand:{' '}
+                    <strong className="mono" style={{ color: '#d97706' }}>₹{vfdDemandRate}/kW</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ padding: '5px 10px', fontSize: 12 }}
+                  onClick={() => setSubTab('vfd-savings')}
+                >
+                  Edit Rates
+                </button>
+              </div>
+
+              {/* 6-Card 3x2 Grid */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
+                {[
+                  { title: 'Total Energy', val: `${(totalKwhAll / 1000).toFixed(1)} MWh`, sub: `${totalKwhAll.toLocaleString()} kWh total`, color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+                  { title: 'Est. Total Cost', val: `₹${estCostAll.toLocaleString('en-IN')}`, sub: 'across all sites', color: '#16a34a', bg: '#f0fdf4', border: '#bbf7d0' },
+                  { title: 'Peak Demand', val: `${maxMeterKw} kW`, sub: 'max across all sites', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
+                  { title: 'Avg Power Factor', val: avgPfAll, sub: 'weighted average', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+                  { title: 'Potential Savings', val: `₹${potSavingsAll.toLocaleString('en-IN')}`, sub: 'identified savings', color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+                  { title: 'Total Devices', val: String(ENERGY_METERS_DETAILED.length), sub: 'meters monitored', color: 'var(--text-primary)', bg: '#f8fafc', border: 'var(--border)' },
+                ].map((c) => (
+                  <div
+                    key={c.title}
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: 10,
+                      border: `1px solid ${c.border}`,
+                      background: c.bg,
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6 }}>{c.title}</div>
+                    <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: c.color }}>{c.val}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{c.sub}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* 2-Column Charts Row */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 16, marginBottom: 18 }}>
+                <div className="phase-card" style={{ padding: 14 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 10 }}>Total Power Trend (kW)</div>
+                  <svg viewBox={`0 0 ${pmW} ${pmH}`} style={{ width: '100%', height: 190, display: 'block' }}>
+                    {[10, 20, 30, 40, 50].map((t) => {
+                      const y = pmPadT + pmPlotH - ((t - 5) / 45) * pmPlotH;
+                      return (
+                        <g key={t}>
+                          <line x1={pmPadL} y1={y} x2={pmW - pmPadR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                          <text x={pmPadL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="#64748b">{t} kW</text>
+                        </g>
+                      );
+                    })}
+                    <path d={pmSmooth(pmPts(maxCurve))} fill="none" stroke="#ea580c" strokeWidth="2" strokeDasharray="4 3" />
+                    <path d={pmSmooth(pmPts(avgCurve))} fill="none" stroke="#2563eb" strokeWidth="2.2" />
+                    <path d={pmSmooth(pmPts(minCurve))} fill="none" stroke="#10b981" strokeWidth="1.8" strokeDasharray="3 3" />
+                    {pmDates.map((d, idx) => {
+                      const x = pmPadL + (idx / (pmDates.length - 1)) * pmPlotW;
+                      return (
+                        <text key={d} x={x} y={pmH - 6} textAnchor="middle" fontSize="8.5" fill="#64748b">{d}</text>
+                      );
+                    })}
+                  </svg>
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: 16, fontSize: 11.5, marginTop: 6 }}>
+                    <span style={{ color: '#ea580c', fontWeight: 600 }}>--- Max Power</span>
+                    <span style={{ color: '#2563eb', fontWeight: 600 }}>— Avg Power</span>
+                    <span style={{ color: '#10b981', fontWeight: 600 }}>--- Min Power</span>
+                  </div>
+                </div>
+
+                <HorizontalBarList
+                  title="Energy by Site (kWh)"
+                  subtitle="Period consumption across active sites"
+                  maxValue={Math.max(...TARGET_VERTICALS.slice(0, 5).map((s) => Math.round((s.kpis?.powerKw || 120) * 18)), 100)}
+                  unit=" kWh"
+                  items={TARGET_VERTICALS.slice(0, 5).map((s, idx) => ({
+                    label: s.siteName.split('—')[0].trim(),
+                    value: Math.round((s.kpis?.powerKw || 120) * 18),
+                    color: ['#2563eb', '#0d9488', '#16a34a', '#7c3aed', '#d97706'][idx % 5],
+                  }))}
+                />
+              </div>
+
+              {/* Site Performance Table */}
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Site</th>
+                    <th style={{ textAlign: 'right' }}>Devices</th>
+                    <th style={{ textAlign: 'right' }}>Peak kW</th>
+                    <th style={{ textAlign: 'right' }}>Est. Cost</th>
+                    <th style={{ textAlign: 'right' }}>Score</th>
+                    <th>Rating</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {TARGET_VERTICALS.slice(0, 5).map((s, idx) => {
+                    const peakKw = ((s.kpis?.powerKw || 120) * 0.42).toFixed(1);
+                    const est = Math.round(Number(peakKw) * 18 * vfdKwhRate);
+                    const score = s.kpis?.comfortScore || (92 - idx * 3);
+                    const rating = score >= 90 ? 'Excellent' : score >= 85 ? 'Good' : 'Needs Improvement';
+                    return (
+                      <tr key={s.id}>
+                        <td style={{ fontWeight: 700 }}>{s.siteName.split('—')[0].trim()}</td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{ENERGY_METERS_DETAILED.length}</td>
+                        <td className="mono" style={{ textAlign: 'right', color: '#ea580c', fontWeight: 700 }}>{peakKw}</td>
+                        <td className="mono" style={{ textAlign: 'right', color: '#16a34a', fontWeight: 700 }}>₹{est.toLocaleString('en-IN')}</td>
+                        <td className="mono" style={{ textAlign: 'right', fontWeight: 700 }}>{score}</td>
+                        <td>
+                          <span className={`status-badge ${rating === 'Excellent' ? 'online' : rating === 'Good' ? 'info' : 'warn'}`}>
+                            {rating}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)', marginTop: 10 }}>
+                <span>Trend points: 43</span>
+                <span>Last 7d · 4h bins</span>
+              </div>
+            </section>
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12 }}>
               {[
                 { title: 'Power Meters', val: String(ENERGY_METERS_DETAILED.length), sub: 'Monitored devices', color: '#0d9488', bg: '#ccfbf1', icon: <Zap size={15} color="#0d9488" /> },
@@ -2449,8 +2638,163 @@ export default function EnergyIntelligenceView({
           URL.revokeObjectURL(url);
         };
 
+        const savedCurve = [12, 65, 56, 14, 16, 68, 52, 10, 14, 75, 54, 16, 16, 74, 56, 10, 14, 72, 50, 13, 11, 20, 12, 23, 4];
+        const consumedCurve = [3, 27, 21, 3, 4, 26, 12, 1, 2, 18, 17, 2, 2, 19, 13, 1, 2, 20, 22, 2, 2, 5, 1, 7, 1];
+        const xLabels = ['May 18 13', 'May 19 01', 'May 19 13', 'May 20 01', 'May 20 13', 'May 21 01', 'May 21 13', 'May 22 01', 'May 22 13', 'May 23 01', 'May 23 13', 'May 24 01', 'May 24 13', 'May 25 01', 'May 25 13'];
+        const w = 960;
+        const h = 210;
+        const padL = 56;
+        const padR = 16;
+        const padT = 14;
+        const padB = 28;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const toPts = (arr) =>
+          arr.map((val, i) => [
+            padL + (i / (arr.length - 1)) * plotW,
+            padT + plotH - (val / 80) * plotH,
+          ]);
+        const smoothPath = (pts) =>
+          pts.reduce((acc, p, i, a) => {
+            if (i === 0) return `M ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+            const prev = a[i - 1];
+            const cx = ((prev[0] + p[0]) / 2).toFixed(1);
+            return `${acc} C ${cx},${prev[1].toFixed(1)} ${cx},${p[1].toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+          }, '');
+        const savedPts = toPts(savedCurve);
+        const consumedPts = toPts(consumedCurve);
+        const savedLine = smoothPath(savedPts);
+        const consumedLine = smoothPath(consumedPts);
+        const savedArea = `${savedLine} L ${savedPts[savedPts.length - 1][0].toFixed(1)},${padT + plotH} L ${savedPts[0][0].toFixed(1)},${padT + plotH} Z`;
+        const consumedArea = `${consumedLine} L ${consumedPts[consumedPts.length - 1][0].toFixed(1)},${padT + plotH} L ${consumedPts[0][0].toFixed(1)},${padT + plotH} Z`;
+
         return (
           <>
+            <section className="section-card">
+              <div className="section-header" style={{ marginBottom: 14 }}>
+                <div>
+                  <div className="section-eyebrow">DRIVEPAK (VFD) ANALYTICS</div>
+                  <h2 className="section-title" style={{ marginBottom: 2 }}>
+                    DrivePak (VFD) Analytics
+                  </h2>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Energy savings, runtime, and efficiency metrics for Variable Frequency Drives
+                  </div>
+                </div>
+              </div>
+
+              {/* 4-Card Summary Row */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
+                {[
+                  { period: 'Year to Date', saved: '17.4K kWh', runtime: '6.4K h', co2: '13.6K kg' },
+                  { period: 'Last 30 Days', saved: '5.6K kWh', runtime: '2.0K h', co2: '4.3K kg' },
+                  { period: 'Last 7 Days', saved: '1.4K kWh', runtime: '486.1 h', co2: '1.1K kg' },
+                  { period: 'Today', saved: '30.5 kWh', runtime: '12.4 h', co2: '23.8 kg' },
+                ].map((card) => (
+                  <div key={card.period} className="phase-card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>{card.period}</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+                      <span style={{ color: 'var(--text-muted)' }}>⚡ Saved</span>
+                      <strong className="mono" style={{ color: '#16a34a' }}>{card.saved}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+                      <span style={{ color: 'var(--text-muted)' }}>◷ Runtime</span>
+                      <strong className="mono" style={{ color: '#2563eb' }}>{card.runtime}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+                      <span style={{ color: 'var(--text-muted)' }}>🌿 CO₂ Saved</span>
+                      <strong className="mono" style={{ color: '#15803d' }}>{card.co2}</strong>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Dual Spline Chart */}
+              <div style={{ width: '100%', overflowX: 'auto' }}>
+                <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', minWidth: 680, height: 220, display: 'block' }}>
+                  <defs>
+                    <linearGradient id="vfdSavedGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
+                      <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+                    </linearGradient>
+                    <linearGradient id="vfdConsumedGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
+                  {[0, 20, 40, 60, 80].map((tick) => {
+                    const y = padT + plotH - (tick / 80) * plotH;
+                    return (
+                      <g key={tick}>
+                        <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                        <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#64748b">
+                          {tick.toFixed(1)} kWh
+                        </text>
+                      </g>
+                    );
+                  })}
+                  <path d={savedArea} fill="url(#vfdSavedGrad)" />
+                  <path d={consumedArea} fill="url(#vfdConsumedGrad)" />
+                  <path d={savedLine} fill="none" stroke="#10b981" strokeWidth="2.4" />
+                  <path d={consumedLine} fill="none" stroke="#3b82f6" strokeWidth="2.2" />
+                  {xLabels.map((lbl, i) => {
+                    const x = padL + (i / (xLabels.length - 1)) * plotW;
+                    return (
+                      <text key={lbl} x={x} y={h - 6} textAnchor="middle" fontSize="9.5" fill="#64748b">
+                        {lbl}
+                      </text>
+                    );
+                  })}
+                </svg>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text-muted)' }}>
+                <span>Data points: 43</span>
+                <div style={{ display: 'flex', gap: 18 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-primary)', fontWeight: 600 }}>
+                    <span style={{ width: 14, height: 3, background: '#10b981', borderRadius: 2 }} /> kWh Saved
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-primary)', fontWeight: 600 }}>
+                    <span style={{ width: 14, height: 3, background: '#3b82f6', borderRadius: 2 }} /> kWh Consumed
+                  </span>
+                </div>
+                <span>Interval: 4h</span>
+              </div>
+
+              {/* Top Sites by kWh Saved (Last 7 Days) */}
+              <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>
+                  Top Sites by kWh Saved (Last 7 Days)
+                </div>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Site</th>
+                      <th style={{ textAlign: 'right' }}>Last 7D kWh Saved</th>
+                      <th style={{ textAlign: 'right' }}>Last 7D Runtime (h)</th>
+                      <th style={{ textAlign: 'right' }}>YTD kWh Saved</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vfdRows.slice(0, 5).map((r, idx) => (
+                      <tr key={r.id}>
+                        <td style={{ fontWeight: 700 }}>{r.siteName}</td>
+                        <td className="mono" style={{ textAlign: 'right', color: '#16a34a', fontWeight: 700 }}>
+                          {(r.last7Kwh / 1000).toFixed(1)}K
+                        </td>
+                        <td className="mono" style={{ textAlign: 'right', color: '#2563eb', fontWeight: 600 }}>
+                          {(486.1 - idx * 34.5).toFixed(1)}
+                        </td>
+                        <td className="mono" style={{ textAlign: 'right', fontWeight: 600 }}>
+                          {(r.ytdKwh / 1000).toFixed(1)}K
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
             <section className="section-card">
               <div className="section-header" style={{ marginBottom: 14 }}>
                 <div>

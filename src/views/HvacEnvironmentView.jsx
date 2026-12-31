@@ -1556,9 +1556,126 @@ export default function HvacEnvironmentView({
           ? (activeTrendDevices.reduce((s, d) => s + d.hrs, 0) / activeTrendDevices.length).toFixed(2)
           : '0.00';
         const totalKwh = activeTrendDevices.reduce((s, d) => s + d.kwh, 0);
+        const rtW = 960;
+        const rtH = 210;
+        const rtPadL = 44;
+        const rtPadR = 16;
+        const rtPadT = 14;
+        const rtPadB = 28;
+        const rtPlotW = rtW - rtPadL - rtPadR;
+        const rtPlotH = rtH - rtPadT - rtPadB;
+        const coolCurve = [3, 22, 22, 7, 7, 20, 17, 2, 2, 16, 19, 3, 2, 18, 16, 2, 2, 25, 19, 4, 3, 6, 12, 7, 3, 9, 15, 8, 1];
+        const ventCurve = [4, 15, 11, 2, 2, 17, 17, 2, 2, 24, 16, 2, 2, 22, 18, 2, 2, 20, 12, 2, 2, 2, 5, 4, 2, 4, 5, 6, 1];
+        const heatCurve = [0.2, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.2, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1];
+        const rtPts = (arr) =>
+          arr.map((v, i) => [
+            rtPadL + (i / (arr.length - 1)) * rtPlotW,
+            rtPadT + rtPlotH - (v / 30) * rtPlotH,
+          ]);
+        const rtSmooth = (pts) =>
+          pts.reduce((acc, p, i, a) => {
+            if (i === 0) return `M ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+            const prev = a[i - 1];
+            const cx = ((prev[0] + p[0]) / 2).toFixed(1);
+            return `${acc} C ${cx},${prev[1].toFixed(1)} ${cx},${p[1].toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+          }, '');
+        const coolPts = rtPts(coolCurve);
+        const ventPts = rtPts(ventCurve);
+        const heatPts = rtPts(heatCurve);
+        const coolLine = rtSmooth(coolPts);
+        const ventLine = rtSmooth(ventPts);
+        const heatLine = rtSmooth(heatPts);
+        const coolArea = `${coolLine} L ${coolPts[coolPts.length - 1][0].toFixed(1)},${rtPadT + rtPlotH} L ${coolPts[0][0].toFixed(1)},${rtPadT + rtPlotH} Z`;
+        const ventArea = `${ventLine} L ${ventPts[ventPts.length - 1][0].toFixed(1)},${rtPadT + rtPlotH} L ${ventPts[0][0].toFixed(1)},${rtPadT + rtPlotH} Z`;
+        const rtLabels = ['May 18 13', 'May 19 01', 'May 19 13', 'May 20 01', 'May 20 13', 'May 21 01', 'May 21 13', 'May 22 01', 'May 22 13', 'May 23 01', 'May 23 13', 'May 24 01', 'May 24 13', 'May 25 01', 'May 25 13'];
 
         return (
           <>
+            <section className="section-card">
+              <div className="section-header" style={{ marginBottom: 14 }}>
+                <div>
+                  <div className="section-eyebrow">HVAC RUNTIME TRENDS</div>
+                  <h2 className="section-title" style={{ marginBottom: 2 }}>HVAC Runtime Trends</h2>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Total runtime hours across all units by mode
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
+                {[
+                  { label: 'Total Cooling', val: '418.3h', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+                  { label: 'Total Heating', val: '0.3h', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa' },
+                  { label: 'Total Vent', val: '321.5h', color: '#16a34a', bg: '#f0fdf4', border: '#bbf7d0' },
+                  { label: 'Est. Energy', val: '2983.7 kWh', color: 'var(--text-primary)', bg: '#f8fafc', border: 'var(--border)' },
+                ].map((c) => (
+                  <div
+                    key={c.label}
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: 10,
+                      border: `1px solid ${c.border}`,
+                      background: c.bg,
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6 }}>{c.label}</div>
+                    <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: c.color }}>{c.val}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ width: '100%', overflowX: 'auto' }}>
+                <svg viewBox={`0 0 ${rtW} ${rtH}`} style={{ width: '100%', minWidth: 680, height: 220, display: 'block' }}>
+                  <defs>
+                    <linearGradient id="rtCoolGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.28" />
+                      <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
+                    </linearGradient>
+                    <linearGradient id="rtVentGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
+                  {[0, 5, 10, 15, 20, 25, 30].map((tick) => {
+                    const y = rtPadT + rtPlotH - (tick / 30) * rtPlotH;
+                    return (
+                      <g key={tick}>
+                        <line x1={rtPadL} y1={y} x2={rtW - rtPadR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                        <text x={rtPadL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#64748b">{tick}h</text>
+                      </g>
+                    );
+                  })}
+                  <path d={coolArea} fill="url(#rtCoolGrad)" />
+                  <path d={ventArea} fill="url(#rtVentGrad)" />
+                  <path d={coolLine} fill="none" stroke="#3b82f6" strokeWidth="2.4" />
+                  <path d={ventLine} fill="none" stroke="#10b981" strokeWidth="2.2" />
+                  <path d={heatLine} fill="none" stroke="#ea580c" strokeWidth="2" />
+                  {rtLabels.map((lbl, i) => {
+                    const x = rtPadL + (i / (rtLabels.length - 1)) * rtPlotW;
+                    return (
+                      <text key={lbl} x={x} y={rtH - 6} textAnchor="middle" fontSize="9.5" fill="#64748b">{lbl}</text>
+                    );
+                  })}
+                </svg>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text-muted)' }}>
+                <span>Data points: 43</span>
+                <div style={{ display: 'flex', gap: 18 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-primary)', fontWeight: 600 }}>
+                    <span style={{ width: 14, height: 3, background: '#3b82f6', borderRadius: 2 }} /> Cooling
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-primary)', fontWeight: 600 }}>
+                    <span style={{ width: 14, height: 3, background: '#ea580c', borderRadius: 2 }} /> Heating
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-primary)', fontWeight: 600 }}>
+                    <span style={{ width: 14, height: 3, background: '#10b981', borderRadius: 2 }} /> Ventilation
+                  </span>
+                </div>
+                <span>Interval: 4h</span>
+              </div>
+            </section>
+
             <section className="section-card">
               <div className="section-header" style={{ marginBottom: 12 }}>
                 <div>

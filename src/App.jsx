@@ -142,6 +142,7 @@ export default function App() {
               vertical={selectedVertical}
               sites={orgSites}
               events={events}
+              onAcknowledgeEvent={handleAcknowledgeEvent}
               activeSubPage={activeSubPage}
               onNavigateTab={handleSelectTab}
               liveTickOffset={liveTickOffset}

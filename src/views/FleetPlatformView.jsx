@@ -203,6 +203,20 @@ export default function FleetPlatformView({
     schedules: 6,
   });
   const [kbSearch, setKbSearch] = useState('');
+  const [kbArticles, setKbArticles] = useState(() =>
+    KNOWLEDGE_ARTICLES.map((a, idx) => ({
+      ...a,
+      featured: idx === 0,
+      isNew: idx >= 2,
+      author: idx % 2 === 0 ? 'Arjun Kumar' : 'Priya Nair',
+    }))
+  );
+  const [showAddTutorial, setShowAddTutorial] = useState(false);
+  const [newTutorial, setNewTutorial] = useState({ title: '', desc: '', tag: 'Getting Started', level: 'beginner' });
+  const [selectedFleetDevice, setSelectedFleetDevice] = useState(null);
+  const [fleetDevTab, setFleetDevTab] = useState('setpoints');
+  const [showDevExtraDetails, setShowDevExtraDetails] = useState(true);
+  const [fleetDevFlags, setFleetDevFlags] = useState({ allowAdr: false, bulkUpdates: false, testActive: false, weatherData: true });
 
   const TPL_EQUIPMENT_OPTIONS = [
     'HVAC Chillers & AHUs',
@@ -756,7 +770,29 @@ export default function FleetPlatformView({
             </div>
               </>
             ) : (
-              <div className="analytics-2col">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div className="phase-card" style={{ background: '#ffffff', padding: 18 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                    <div style={{ fontSize: 14.5, fontWeight: 700 }}>Site Details</div>
+                    <span className="status-badge online">● Active</span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14, fontSize: 12.5 }}>
+                    <div><div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Site Name</div><strong>{site.siteName}</strong></div>
+                    <div><div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Site Number</div><strong className="mono">{site.id.toUpperCase()}</strong></div>
+                    <div><div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Vertical / Brand</div><strong>{site.label}</strong></div>
+                    <div><div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Region</div><strong>{site.location}</strong></div>
+                    <div><div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Size / Area</div><strong className="mono">{site.area}</strong></div>
+                    <div><div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>kWh Rate</div><strong className="mono">₹8.00 / kWh</strong></div>
+                    <div><div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Water Rate</div><strong className="mono">₹45.00 / kL</strong></div>
+                    <div><div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Floorplans</div><span className="status-badge online">Enabled</span></div>
+                  </div>
+                  <div style={{ borderTop: '1px solid var(--border)', marginTop: 14, paddingTop: 10, display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)' }}>
+                    <span className="mono"># Site ID: {site.id.toUpperCase()}-BMS-01</span>
+                    <span className="mono"># Protocols: {site.protocols}</span>
+                  </div>
+                </div>
+
+                <div className="analytics-2col">
                 <div className="phase-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, paddingBottom: 6, borderBottom: '1px solid var(--border)' }}>
                     Site Information
@@ -829,13 +865,223 @@ export default function FleetPlatformView({
                   </div>
                 </div>
               </div>
+              </div>
             )}
           </section>
         );
       })()}
 
       {/* PAGE 2: DEVICE DETAILS & ADD DEVICE (NexRev Device Details style) */}
-      {activeSubPage === 'devices' && (
+      {activeSubPage === 'devices' && selectedFleetDevice && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            Device Details &rsaquo; <strong style={{ color: 'var(--text-primary)' }}>{selectedFleetDevice.name}</strong>
+          </div>
+
+          <section className="section-card" style={{ marginBottom: 0, padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setSelectedFleetDevice(null)}
+                style={{ padding: '6px 10px', fontWeight: 600 }}
+              >
+                ← Back
+              </button>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontWeight: 800, fontSize: 16 }}>{selectedFleetDevice.name}</span>
+                  <span className={`status-badge ${selectedFleetDevice.active ? 'online' : 'alert'}`} style={{ fontSize: 11 }}>
+                    • {selectedFleetDevice.active ? 'Active' : 'Standby'}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                  {selectedFleetDevice.primaryMetric || selectedFleetDevice.zone} • {selectedFleetDevice.category}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span className="mono" style={{ padding: '5px 10px', borderRadius: 7, background: '#f8fafc', border: '1px solid var(--border)', fontSize: 11, color: 'var(--text-muted)' }}>
+                ID 70361A55-C832-492F-81CB-{selectedFleetDevice.id}
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => handleToggleDevice(selectedFleetDevice.id)}
+              >
+                <Pencil size={13} /> Toggle Status
+              </button>
+            </div>
+          </section>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '0.95fr 1.25fr', gap: 16, alignItems: 'start' }}>
+            {/* Left Column: 5 Tabs */}
+            <section className="section-card" style={{ marginBottom: 0, padding: 16 }}>
+              <div className="filter-tabs" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
+                {[
+                  { id: 'setpoints', label: 'Setpoints' },
+                  { id: 'clp', label: 'CLP' },
+                  { id: 'history', label: 'Setting History' },
+                  { id: 'docs', label: 'Documents' },
+                  { id: 'raw', label: 'Raw Settings' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`filter-tab ${fleetDevTab === t.id ? 'active' : ''}`}
+                    onClick={() => setFleetDevTab(t.id)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {fleetDevTab === 'raw' ? (
+                <pre className="mono" style={{ fontSize: 11.5, background: '#f8fafc', padding: 14, borderRadius: 8, border: '1px solid var(--border)', overflowX: 'auto', margin: 0 }}>
+                  {JSON.stringify(
+                    {
+                      deviceId: selectedFleetDevice.id,
+                      name: selectedFleetDevice.name,
+                      category: selectedFleetDevice.category,
+                      protocol: selectedFleetDevice.protocol,
+                      zone: selectedFleetDevice.zone,
+                      active: selectedFleetDevice.active,
+                    },
+                    null,
+                    2
+                  )}
+                </pre>
+              ) : (
+                <div style={{ padding: '44px 18px', borderRadius: 10, border: '1px dashed var(--border)', background: '#f8fafc', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text-main)', marginBottom: 4 }}>
+                    No data available for this section
+                  </div>
+                  <div style={{ fontSize: 12 }}>
+                    Data will appear here once configured on the device
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Right Column: Info, Counts, Collapsible IDs & Flags */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <section className="section-card" style={{ marginBottom: 0, padding: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
+                  <div>
+                    <div className="section-eyebrow" style={{ marginBottom: 4 }}>DEVICE INFO</div>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{selectedFleetDevice.name}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>{selectedFleetDevice.category}</div>
+                  </div>
+                  <div>
+                    <div className="section-eyebrow" style={{ marginBottom: 4 }}>NETWORK &amp; FIRMWARE</div>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{selectedFleetDevice.protocol}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>v2.2.0</div>
+                  </div>
+                  <div>
+                    <div className="section-eyebrow" style={{ marginBottom: 4 }}>SITE &amp; LOCATION</div>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>Digisailor Enterprise</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>{vertical.siteName.split('—')[0].trim()} • {selectedFleetDevice.zone}</div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="section-card" style={{ marginBottom: 0, padding: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, fontSize: 12.5 }}>
+                  <div>
+                    <div className="section-eyebrow" style={{ marginBottom: 6 }}>COUNTS &amp; STATUS</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Energy</span><span className="status-badge">• Off</span></div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}><span>Location</span><span className="status-badge online">• On</span></div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}><span>Sensor</span><span className="status-badge">• Off</span></div>
+                  </div>
+                  <div>
+                    <div className="section-eyebrow" style={{ marginBottom: 6 }}>ELECTRICAL</div>
+                    <div style={{ display: 'flex', gap: 18 }}>
+                      <div><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Current</div><strong className="mono">0 A</strong></div>
+                      <div><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Voltage</div><strong className="mono">0 V</strong></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="section-eyebrow" style={{ marginBottom: 6 }}>ENERGY</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Last Reading</div>
+                    <strong>—</strong>
+                  </div>
+                </div>
+              </section>
+
+              <section className="section-card" style={{ marginBottom: 0, padding: 16 }}>
+                <button
+                  type="button"
+                  onClick={() => setShowDevExtraDetails((v) => !v)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    border: '1px solid #bfdbfe',
+                    background: '#eff6ff',
+                    color: '#1d4ed8',
+                    fontWeight: 700,
+                    fontSize: 12.5,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>{showDevExtraDetails ? '⌃ Hide Details' : '⌄ Show Details'}</span>
+                </button>
+
+                {showDevExtraDetails && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14 }}>
+                    <div>
+                      <div className="section-eyebrow" style={{ marginBottom: 8 }}>IDS</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Device ID:</span> <strong className="mono">70361A55-C832-492F-81CB-{selectedFleetDevice.id}</strong></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Device Type ID:</span> <strong className="mono">2A1919DD-0032-402C-A95C-CD59D2667555</strong></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Site ID:</span> <strong className="mono">{vertical.id.toUpperCase()}_001</strong></div>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+                        <div><div style={{ color: 'var(--text-muted)' }}>Device Number</div><strong className="mono">1</strong></div>
+                        <div><div style={{ color: 'var(--text-muted)' }}>Prefix</div><strong className="mono">RTU</strong></div>
+                        <div><div style={{ color: 'var(--text-muted)' }}>Suffix</div><strong className="mono">a</strong></div>
+                      </div>
+                      <div style={{ marginTop: 10 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Card Category</div>
+                        <span className="status-badge info mono">TRICARD</span>
+                      </div>
+                    </div>
+
+                    <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                      <div className="section-eyebrow" style={{ marginBottom: 8 }}>FLAGS</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 12.5 }}>
+                        {[
+                          { key: 'allowAdr', label: 'Allow ADR' },
+                          { key: 'bulkUpdates', label: 'Bulk Updates' },
+                          { key: 'testActive', label: 'Test Active' },
+                          { key: 'weatherData', label: 'Weather Data' },
+                        ].map((fl) => (
+                          <div key={fl.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span>{fl.label}</span>
+                            <button
+                              type="button"
+                              onClick={() => setFleetDevFlags((p) => ({ ...p, [fl.key]: !p[fl.key] }))}
+                              className={`status-badge ${fleetDevFlags[fl.key] ? 'online' : ''}`}
+                              style={{ cursor: 'pointer', fontSize: 11 }}
+                            >
+                              • {fleetDevFlags[fl.key] ? 'On' : 'Off'}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeSubPage === 'devices' && !selectedFleetDevice && (
         <section className="section-card">
           <div className="section-header" style={{ marginBottom: 12 }}>
             <div>
@@ -851,6 +1097,26 @@ export default function FleetPlatformView({
               <button
                 type="button"
                 className="btn btn-outline"
+                onClick={() => {
+                  const headers = ['Device ID', 'Device Name', 'Description', 'Device Type', 'Device Category', 'Network', 'Status'];
+                  const csv = [
+                    headers.join(','),
+                    ...filteredDevices.map((d) => [d.id, d.name, d.primaryMetric || d.zone, d.zone, d.category, d.protocol, d.active ? 'Active' : 'Inactive'].join(',')),
+                  ].join('\n');
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'device-details.csv';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                Export
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
                 onClick={() => setShowAddForm((v) => !v)}
               >
                 <Plus size={14} /> Add Device
@@ -955,30 +1221,62 @@ export default function FleetPlatformView({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Device ID</th>
-                  <th>Device Name</th>
-                  <th>Category</th>
-                  <th>Zone</th>
-                  <th>Network / Protocol</th>
-                  <th>Status</th>
+                  <th>DEVICE ID</th>
+                  <th>DEVICE NAME</th>
+                  <th>DESCRIPTION</th>
+                  <th>DEVICE TYPE</th>
+                  <th>DEVICE CATEGORY</th>
+                  <th>NETWORK</th>
+                  <th>STATUS</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {filteredDevices.slice((devPage - 1) * 7, devPage * 7).map((d) => (
                   <tr key={d.id}>
-                    <td className="mono" style={{ fontWeight: 700 }}>{d.id}</td>
-                    <td style={{ fontWeight: 600 }}>{d.name}</td>
-                    <td>{d.category}</td>
-                    <td style={{ color: 'var(--text-secondary)' }}>{d.zone}</td>
-                    <td className="mono">{d.protocol}</td>
+                    <td className="mono" style={{ fontWeight: 700, fontSize: 12 }}>{d.id}</td>
+                    <td style={{ fontWeight: 700 }}>{d.name}</td>
+                    <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{d.primaryMetric || d.zone}</td>
+                    <td style={{ fontSize: 12 }}>{d.zone}</td>
+                    <td style={{ fontSize: 12 }}>{d.category}</td>
+                    <td className="mono" style={{ fontSize: 12 }}>{d.protocol}</td>
                     <td>
                       <button
                         type="button"
-                        className={`ack-btn ${d.active ? 'done' : ''}`}
                         onClick={() => handleToggleDevice(d.id)}
+                        style={{
+                          width: 38,
+                          height: 20,
+                          borderRadius: 999,
+                          border: 'none',
+                          background: d.active ? '#16a34a' : '#dc2626',
+                          position: 'relative',
+                          cursor: 'pointer',
+                        }}
+                        title={d.active ? 'Active (click to disable)' : 'Inactive (click to enable)'}
                       >
-                        {d.active ? '● Active' : '○ Standby'}
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: 2,
+                            left: d.active ? 20 : 2,
+                            width: 16,
+                            height: 16,
+                            borderRadius: '50%',
+                            background: '#fff',
+                          }}
+                        />
                       </button>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button type="button" className="btn btn-outline" style={{ padding: '4px 8px' }} onClick={() => { setSelectedFleetDevice(d); setFleetDevTab('setpoints'); }} title="View Device Details">
+                          <Eye size={13} />
+                        </button>
+                        <button type="button" className="btn btn-outline" style={{ padding: '4px 8px' }} onClick={() => setShowAddForm(true)} title="Configure Device">
+                          <Pencil size={13} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1943,52 +2241,170 @@ export default function FleetPlatformView({
       )}
 
       {/* PAGE 4: KNOWLEDGE BASE & SOPs (NexRev Knowledge Base style) */}
-      {activeSubPage === 'knowledge' && (
-        <section className="section-card">
-          <div className="section-header" style={{ marginBottom: 12 }}>
-            <div>
-              <div className="section-eyebrow">KNOWLEDGE BASE</div>
-              <h1 className="section-title" style={{ fontSize: 24 }}>
-                Guides, Commissioning Tutorials &amp; Approved SOPs
-              </h1>
-              <p className="section-subtitle">
-                Reference documentation and approved operating procedures for Digisailor Smart BMS.
-              </p>
-            </div>
-            <BookOpen size={22} color="#16a34a" />
-          </div>
-
-          <div className="table-toolbar">
-            <div className="search-input-wrap" style={{ width: '100%', maxWidth: 420 }}>
-              <Search size={14} className="search-icon" />
-              <input
-                type="text"
-                className="search-input"
-                style={{ width: '100%' }}
-                value={kbSearch}
-                onChange={(e) => setKbSearch(e.target.value)}
-                placeholder="Search tutorials or SOPs by title or keyword..."
-              />
-            </div>
-          </div>
-
-          <div className="insights-grid">
-            {KNOWLEDGE_ARTICLES.filter((a) => {
-              const q = kbSearch.trim().toLowerCase();
-              return !q || a.title.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q);
-            }).map((a) => (
-              <div key={a.id} className="insight-card Low">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="status-badge online">{a.tag}</span>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{a.level} • {a.views} views</span>
+      {activeSubPage === 'knowledge' && (() => {
+        const q = kbSearch.trim().toLowerCase();
+        const filteredKb = kbArticles.filter((a) => !q || a.title.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q));
+        const featuredKb = kbArticles.slice(0, 3);
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <section className="section-card" style={{ marginBottom: 0 }}>
+              <div className="section-header" style={{ marginBottom: 12 }}>
+                <div>
+                  <div className="section-eyebrow">KNOWLEDGE BASE</div>
+                  <h1 className="section-title" style={{ fontSize: 24, marginBottom: 2 }}>
+                    Knowledge Base
+                  </h1>
+                  <p className="section-subtitle">
+                    Guides, tutorials, and reference documentation for the Digisailor Smart BMS platform
+                  </p>
                 </div>
-                <div style={{ fontSize: 14.5, fontWeight: 700 }}>{a.title}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{a.desc}</div>
+                <BookOpen size={22} color="#16a34a" />
               </div>
-            ))}
+
+              <div className="search-input-wrap" style={{ width: '100%' }}>
+                <Search size={14} className="search-icon" />
+                <input
+                  type="text"
+                  className="search-input"
+                  style={{ width: '100%' }}
+                  value={kbSearch}
+                  onChange={(e) => setKbSearch(e.target.value)}
+                  placeholder="Search tutorials by title or description..."
+                />
+              </div>
+            </section>
+
+            {/* Featured Articles */}
+            <section className="section-card" style={{ marginBottom: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>★ Featured Articles</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14 }}>
+                {featuredKb.map((a) => (
+                  <div
+                    key={`feat-${a.id}`}
+                    className="phase-card"
+                    style={{
+                      padding: 16,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      background: '#f8fafc',
+                    }}
+                  >
+                    <div>
+                      <span className="status-badge info" style={{ fontSize: 11, marginBottom: 8 }}>{a.tag}</span>
+                      <div style={{ fontWeight: 700, fontSize: 14.5, marginTop: 6 }}>{a.title}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.45 }}>{a.desc}</div>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      <span>👁 {a.views}</span>
+                      <span>→</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Tutorials Section */}
+            <section className="section-card" style={{ marginBottom: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 17 }}>Tutorials</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                    <strong className="mono">{kbArticles.length}</strong> total •{' '}
+                    <strong className="mono">{kbArticles.filter((x) => x.featured).length}</strong> featured •{' '}
+                    <strong className="mono">{kbArticles.filter((x) => x.isNew).length}</strong> new •{' '}
+                    <strong className="mono">1</strong> video
+                  </div>
+                </div>
+                <button type="button" className="btn btn-primary" onClick={() => setShowAddTutorial((v) => !v)}>
+                  + Add Tutorial
+                </button>
+              </div>
+
+              {showAddTutorial && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newTutorial.title.trim()) return;
+                    setKbArticles((prev) => [
+                      {
+                        id: `kb-${Date.now()}`,
+                        title: newTutorial.title.trim(),
+                        desc: newTutorial.desc.trim() || 'Step-by-step commissioning and operations guide.',
+                        tag: newTutorial.tag,
+                        level: newTutorial.level,
+                        views: 1,
+                        featured: false,
+                        isNew: true,
+                        author: 'Raj Sankaravadivel',
+                      },
+                      ...prev,
+                    ]);
+                    setNewTutorial({ title: '', desc: '', tag: 'Getting Started', level: 'beginner' });
+                    setShowAddTutorial(false);
+                  }}
+                  className="phase-card"
+                  style={{ display: 'grid', gridTemplateColumns: '1.5fr 2fr 1fr auto', gap: 8, marginBottom: 14, background: '#f8fafc' }}
+                >
+                  <input type="text" required placeholder="Tutorial title" value={newTutorial.title} onChange={(e) => setNewTutorial({ ...newTutorial, title: e.target.value })} style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 12.5 }} />
+                  <input type="text" placeholder="Short description" value={newTutorial.desc} onChange={(e) => setNewTutorial({ ...newTutorial, desc: e.target.value })} style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 12.5 }} />
+                  <select value={newTutorial.tag} onChange={(e) => setNewTutorial({ ...newTutorial, tag: e.target.value })} style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 12.5 }}>
+                    <option>Getting Started</option>
+                    <option>Hardware</option>
+                    <option>Analytics</option>
+                    <option>SOP</option>
+                  </select>
+                  <button type="submit" className="btn btn-primary">Save</button>
+                </form>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14 }}>
+                {filteredKb.map((a) => (
+                  <div
+                    key={a.id}
+                    className="phase-card"
+                    style={{
+                      padding: 16,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <BookOpen size={17} color="#2563eb" />
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {a.featured && <span className="status-badge warn" style={{ fontSize: 10.5 }}>Featured</span>}
+                          {a.isNew && <span className="status-badge info" style={{ fontSize: 10.5 }}>New</span>}
+                          <span className="status-badge online" style={{ fontSize: 10.5 }}>{a.level}</span>
+                        </div>
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>{a.title}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 5, lineHeight: 1.45 }}>{a.desc}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8 }}>
+                        {a.tag} • {a.author}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      <span>★ — &nbsp; {a.views} views</span>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ padding: '2px 8px', fontSize: 11 }}
+                        onClick={() => setKbArticles((prev) => prev.filter((x) => x.id !== a.id))}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
-        </section>
-      )}
+        );
+      })()}
       {/* PAGE 5: SENSORS ANALYTICS (NexRev Screenshot 14.14.37) */}
       {activeSubPage === 'sensors' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -2109,8 +2525,344 @@ export default function FleetPlatformView({
               ]}
             />
           </section>
+
+          {/* Sensor Network Section */}
+          <section className="section-card" style={{ marginBottom: 0 }}>
+            <div className="section-header" style={{ marginBottom: 14 }}>
+              <div>
+                <div className="section-eyebrow">SENSOR NETWORK</div>
+                <h2 className="section-title" style={{ marginBottom: 2 }}>Sensor Network</h2>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Live sensor readings and network health
+                </div>
+              </div>
+              <span className="status-badge online">● 29 / 29 Active</span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
+              {[
+                { label: 'Sites', val: sites.length, sub: '', bg: '#f8fafc', border: 'var(--border)', color: 'var(--text-primary)' },
+                { label: 'Sensors', val: '29', sub: '', bg: '#f8fafc', border: 'var(--border)', color: 'var(--text-primary)' },
+                { label: 'Devices', val: '8', sub: '', bg: '#f8fafc', border: 'var(--border)', color: 'var(--text-primary)' },
+                { label: 'Active', val: '• 29', sub: '', bg: '#f0fdf4', border: '#bbf7d0', color: '#16a34a' },
+                { label: 'Good Quality', val: '29', sub: '100%', bg: '#eff6ff', border: '#bfdbfe', color: '#2563eb' },
+              ].map((c) => (
+                <div
+                  key={c.label}
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: 10,
+                    border: `1px solid ${c.border}`,
+                    background: c.bg,
+                    textAlign: 'center',
+                  }}
+                >
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6 }}>{c.label}</div>
+                  <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: c.color }}>{c.val}</div>
+                  {c.sub && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{c.sub}</div>}
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 16, marginBottom: 18 }}>
+              <DonutChart
+                title="SENSOR TYPES"
+                subtitle="Active hardware profile"
+                centerValue="29"
+                centerLabel="sensors"
+                segments={[{ label: 'Temp Humidity', value: 29, color: '#2563eb' }]}
+              />
+
+              <div className="phase-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div>
+                  <div className="section-eyebrow" style={{ marginBottom: 10 }}>TOP AREAS</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {[
+                      { name: 'Operations Offices', count: 12 },
+                      { name: 'Server Room', count: 3 },
+                      { name: 'Executive Offices', count: 3 },
+                      { name: 'Laboratory', count: 3 },
+                      { name: 'Tech Offices', count: 3 },
+                      { name: 'Technology Offices', count: 3 },
+                      { name: 'ManagersOfficeHVAC', count: 1 },
+                      { name: 'StockRoomHVAC', count: 1 },
+                    ].map((a) => (
+                      <div key={a.name} style={{ display: 'grid', gridTemplateColumns: '150px 1fr 28px', alignItems: 'center', gap: 10, fontSize: 12 }}>
+                        <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{a.name}</span>
+                        <div style={{ height: 7, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+                          <div style={{ width: `${(a.count / 12) * 100}%`, height: '100%', background: '#2563eb', borderRadius: 999 }} />
+                        </div>
+                        <span className="mono" style={{ textAlign: 'right', fontWeight: 700 }}>{a.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                  <div className="section-eyebrow" style={{ marginBottom: 8 }}>NETWORK HEALTH</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--text-muted)' }}>Active sensors</span>
+                      <strong className="mono">29 / 29 (100%)</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--text-muted)' }}>Good quality</span>
+                      <strong className="mono">29 / 29 (100%)</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--text-muted)' }}>Avg battery</span>
+                      <strong className="mono" style={{ color: '#16a34a' }}>3.06V</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--text-muted)' }}>Total readings</span>
+                      <strong className="mono">162,742</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <div className="section-eyebrow" style={{ marginBottom: 0 }}>RECENT READINGS</div>
+                <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>15 of 29 sensors</span>
+              </div>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Area</th>
+                    <th>Type</th>
+                    <th>Primary</th>
+                    <th>Humidity</th>
+                    <th>Battery</th>
+                    <th>Status</th>
+                    <th>Site</th>
+                    <th style={{ textAlign: 'right' }}>Last seen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    { area: 'Laboratory', temp: '24.8 °C', hum: '46.2%', batt: 3.06, site: vertical.siteName, seen: '1m ago' },
+                    { area: 'Executive Offices', temp: '23.4 °C', hum: '48.0%', batt: 3.26, site: vertical.siteName, seen: '1m ago' },
+                    { area: 'Operations Offices', temp: '24.1 °C', hum: '49.8%', batt: 3.01, site: vertical.siteName, seen: '1m ago' },
+                    { area: 'Server Room', temp: '20.5 °C', hum: '42.5%', batt: 3.18, site: vertical.siteName, seen: '1m ago' },
+                    { area: 'Tech Offices', temp: '23.9 °C', hum: '47.1%', batt: 3.09, site: vertical.siteName, seen: '2m ago' },
+                  ].map((r, idx) => (
+                    <tr key={`${r.area}-${idx}`}>
+                      <td style={{ fontWeight: 600 }}>{r.area}</td>
+                      <td>
+                        <span className="status-badge" style={{ background: '#f0fdf4', color: '#166534', borderColor: '#bbf7d0', fontSize: 11 }}>
+                          temp humidity
+                        </span>
+                      </td>
+                      <td className="mono" style={{ color: '#d97706', fontWeight: 700 }}>{r.temp}</td>
+                      <td className="mono">{r.hum}</td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <div style={{ width: 42, height: 6, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
+                            <div style={{ width: `${Math.min(100, (r.batt / 3.3) * 100)}%`, height: '100%', background: '#16a34a' }} />
+                          </div>
+                          <span className="mono" style={{ fontSize: 12, color: '#16a34a', fontWeight: 600 }}>{r.batt.toFixed(2)}V</span>
+                        </div>
+                      </td>
+                      <td><span className="status-badge online">• active</span></td>
+                      <td style={{ fontSize: 12 }}>{r.site.split('—')[0].trim()}</td>
+                      <td className="mono" style={{ textAlign: 'right', fontSize: 12, color: 'var(--text-muted)' }}>{r.seen}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       )}
+
+      {activeSubPage === 'portfolio' && (() => {
+        const portfolioSites = sites.slice(0, 10).map((s, idx) => {
+          const extra = SITE_EXTRA[s.id] || { code: `DIGI-00${idx + 1}`, health: 'Good' };
+          const kwhToday = Math.round((s.kpis?.powerKw || 240) * 18.4);
+          const hvacRuntime = (18.5 + ((idx * 1.7) % 5.5)).toFixed(1);
+          const trendVal = (-(4.2 + ((idx * 3.1) % 14.5))).toFixed(1);
+          return { ...s, code: extra.code, kwhToday, hvacRuntime, trendVal };
+        });
+        const totalKwhToday = portfolioSites.reduce((acc, s) => acc + s.kwhToday, 0);
+        const totalHvacUnits = (HVAC_CHILLERS.length + HVAC_AHUS.length) * sites.length;
+        const totalMeters = ENERGY_METERS_DETAILED.length * sites.length;
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div>
+              <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                Portfolio Overview
+              </h1>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 3 }}>
+                Manage all your locations and equipment
+              </div>
+            </div>
+
+            <section
+              className="section-card"
+              style={{
+                marginBottom: 0,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 20,
+                padding: '18px 24px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 12,
+                    background: '#ecfdf5',
+                    border: '1px solid #bbf7d0',
+                    display: 'grid',
+                    placeItems: 'center',
+                    color: '#15803d',
+                  }}
+                >
+                  <MapIcon size={20} />
+                </div>
+                <div>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Total Portfolio Overview
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                    Manage all your locations and equipment in one place
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 36, flexWrap: 'wrap' }}>
+                <div style={{ textAlign: 'center' }}>
+                  <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)' }}>
+                    {sites.length}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Total Locations</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)' }}>
+                    {totalKwhToday.toLocaleString('en-IN')}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Total kWh Today</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)' }}>
+                    {totalHvacUnits}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>HVAC Units</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div className="mono" style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)' }}>
+                    {totalMeters}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Electric Meters</div>
+                </div>
+              </div>
+            </section>
+
+            <section className="section-card" style={{ marginBottom: 0 }}>
+              <div className="section-header" style={{ marginBottom: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <MapPin size={17} color="#15803d" />
+                  <h2 className="section-title" style={{ marginBottom: 0 }}>Site Usage Overview - Top 10</h2>
+                </div>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Click any site to inspect details</span>
+              </div>
+
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 70 }}>RANK</th>
+                    <th>SITE NAME</th>
+                    <th style={{ textAlign: 'right' }}>ENERGY USAGE</th>
+                    <th style={{ textAlign: 'right' }}>HVAC RUNTIME</th>
+                    <th>STATUS</th>
+                    <th style={{ textAlign: 'right' }}>TREND</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {portfolioSites.map((s, idx) => (
+                    <tr
+                      key={s.id}
+                      className="meter-row-clickable"
+                      onClick={() => {
+                        onSelectVertical?.(s.id);
+                        setInspectedSiteId(s.id);
+                        setSiteViewMode('detail');
+                        onNavigateTab?.('fleet', 'sites');
+                      }}
+                    >
+                      <td>
+                        <span
+                          className="mono"
+                          style={{
+                            width: 24,
+                            height: 24,
+                            borderRadius: '50%',
+                            background: '#dcfce7',
+                            color: '#166534',
+                            fontWeight: 700,
+                            fontSize: 12,
+                            display: 'inline-grid',
+                            placeItems: 'center',
+                          }}
+                        >
+                          {idx + 1}
+                        </span>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div
+                            style={{
+                              width: 30,
+                              height: 30,
+                              borderRadius: 8,
+                              background: '#eff6ff',
+                              color: '#1d4ed8',
+                              display: 'grid',
+                              placeItems: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <MapPin size={14} />
+                          </div>
+                          <div>
+                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                              {s.code}_{s.siteName}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{s.label}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <div className="mono" style={{ fontWeight: 700 }}>{s.kwhToday.toLocaleString('en-IN')}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>kWh today</div>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <div className="mono" style={{ fontWeight: 700 }}>{s.hvacRuntime}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>hours</div>
+                      </td>
+                      <td>
+                        <span className="status-badge online">Active</span>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <span className="mono" style={{ color: '#16a34a', fontWeight: 700 }}>
+                          ↘ {s.trendVal}%
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          </div>
+        );
+      })()}
     </div>
   );
 }
