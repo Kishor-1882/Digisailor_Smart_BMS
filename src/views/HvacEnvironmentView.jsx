@@ -49,7 +49,8 @@ export default function HvacEnvironmentView({
 }) {
   // Multi-page navigation state: 'plant' | 'plant-detail' | 'ahu' | 'ahu-detail' | 'iaq' | 'optimisation'
   const [detailPage, setDetailPage] = useState(null);
-  const page = detailPage || activeSubPage;
+  const resolvedSub = activeSubPage === 'hvac-analytics' ? 'cycling' : activeSubPage;
+  const page = detailPage || resolvedSub;
   const setPage = (next) => {
     if (next === 'plant-detail' || next === 'ahu-detail') {
       setDetailPage(next);
@@ -58,6 +59,19 @@ export default function HvacEnvironmentView({
       if (onChangeSubPage) onChangeSubPage(next);
     }
   };
+  const HVAC_DIAG_TABS = [
+    { id: 'cycling', label: 'Cycling Analysis' },
+    { id: 'hvac-energy', label: 'HVAC Energy' },
+    { id: 'realtime-temp', label: 'Realtime Temp' },
+    { id: 'runtime-trends', label: 'Runtime Trends' },
+    { id: 'refrigeration', label: 'Refrigeration' },
+    { id: 'failure', label: 'Failure Prediction' },
+    { id: 'setpoint-dev', label: 'Setpoint Deviation' },
+    { id: 'temp-diff', label: 'Temp Differential' },
+    { id: 'runtime-eff', label: 'Runtime Efficiency' },
+    { id: 'multi-site', label: 'Multi-Site' },
+  ];
+  const isHvacDiag = !detailPage && HVAC_DIAG_TABS.some((t) => t.id === page);
   const [minHumidity, setMinHumidity] = useState(30);
   const [maxHumidity, setMaxHumidity] = useState(70);
   const [rtSelectedIds, setRtSelectedIds] = useState(['AHU-01']);
@@ -229,6 +243,26 @@ export default function HvacEnvironmentView({
       </section>
 
       {/* PAGE 1: CHILLER PLANT OVERVIEW & THERMAL TREND */}
+      {isHvacDiag && (
+        <section className="section-card" style={{ padding: '12px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div className="section-eyebrow" style={{ marginBottom: 0 }}>HVAC DIAGNOSTICS &amp; TRENDS</div>
+            <div className="filter-tabs" style={{ flexWrap: 'wrap' }}>
+              {HVAC_DIAG_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`filter-tab ${page === t.id ? 'active' : ''}`}
+                  onClick={() => setPage(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {page === 'plant' && (
         <>
           <section className="section-card" style={{ padding: '18px 20px' }}>

@@ -204,7 +204,10 @@ export default function App() {
               />
             )
           ) : activeTab === 'admin' ? (
-            <PlatformAdminView activeSubPage={activeSubPage} />
+            <PlatformAdminView
+              activeSubPage={activeSubPage}
+              onChangeSubPage={setActiveSubPage}
+            />
           ) : activeTab === 'architecture' ? (
             <RetrofitArchitectureView
               vertical={selectedVertical}

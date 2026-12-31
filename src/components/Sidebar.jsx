@@ -40,10 +40,8 @@ export default function Sidebar({
   onSelectTab,
   activeAlarmCount,
 }) {
-  const [expanded, setExpanded] = useState({
-    energy: true,
-    hvac: true,
-  });
+  const [expanded, setExpanded] = useState({});
+  const [roleView, setRoleView] = useState('admin'); // 'operator' | 'admin'
 
   const toggleExpand = (id) => {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -66,14 +64,54 @@ export default function Sidebar({
           }}
         />
         <div className="brand-sub">Smart BMS • Building Intelligence</div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 4,
+            marginTop: 10,
+            padding: 3,
+            borderRadius: 8,
+            background: 'rgba(255,255,255,0.08)',
+          }}
+        >
+          {[
+            { id: 'operator', label: 'Operator' },
+            { id: 'admin', label: 'Platform Admin' },
+          ].map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => setRoleView(r.id)}
+              style={{
+                border: 'none',
+                borderRadius: 6,
+                padding: '5px 6px',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+                background: roleView === r.id ? '#22c55e' : 'transparent',
+                color: roleView === r.id ? '#052e16' : '#cfe0d7',
+              }}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <nav className="sidebar-nav" aria-label="Primary BMS Navigation">
-        {SIDEBAR_GROUPS.map((group) => (
+        {SIDEBAR_GROUPS.map((group) => {
+          const visibleItems =
+            roleView === 'operator'
+              ? group.items.filter((it) => it.id !== 'admin' && it.id !== 'architecture')
+              : group.items;
+          if (visibleItems.length === 0) return null;
+          return (
           <div key={group.group}>
             <div className="nav-group-label">{group.group}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-              {group.items.map((item) => {
+              {visibleItems.map((item) => {
                 const Icon = ICON_MAP[item.id] || LayoutDashboard;
                 const isActive = activeTab === item.id;
                 const hasChildren = Array.isArray(item.children) && item.children.length > 0;
@@ -144,7 +182,8 @@ export default function Sidebar({
               })}
             </div>
           </div>
-        ))}
+          );
+        })}
       </nav>
 
       <div className="sidebar-footer">

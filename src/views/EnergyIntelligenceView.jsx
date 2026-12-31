@@ -36,10 +36,21 @@ export default function EnergyIntelligenceView({
   activeSubPage = 'load',
   onChangeSubPage,
 }) {
-  const subTab = activeSubPage;
+  const subTab = activeSubPage === 'energy-analytics' ? 'consumption-trends' : activeSubPage;
   const setSubTab = (next) => {
     if (onChangeSubPage) onChangeSubPage(next);
   };
+  const ENERGY_DIAG_TABS = [
+    { id: 'consumption-trends', label: 'Consumption Trends' },
+    { id: 'demand-forecast', label: 'Demand Forecasting' },
+    { id: 'peak-demand', label: 'Peak Demand' },
+    { id: 'phase-balance', label: 'Phase Balance' },
+    { id: 'power-quality', label: 'Power Quality' },
+    { id: 'meter-maintenance', label: 'Predictive Maint.' },
+    { id: 'vfd-savings', label: 'VFD / DrivePak' },
+    { id: 'metering', label: '3-Phase Sub-Metering' },
+  ];
+  const isDiagTab = ENERGY_DIAG_TABS.some((t) => t.id === subTab);
   const [baselineWindow, setBaselineWindow] = useState('30d');
   const [detectWindow, setDetectWindow] = useState('2h');
   const [unitPrice, setUnitPrice] = useState(8);
@@ -341,6 +352,26 @@ export default function EnergyIntelligenceView({
       </section>
 
       {/* SUB-TAB: POWER METER ANOMALY DETECTION (NexRev-style Analytics) */}
+      {isDiagTab && (
+        <section className="section-card" style={{ padding: '12px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div className="section-eyebrow" style={{ marginBottom: 0 }}>DEEP POWER ANALYTICS</div>
+            <div className="filter-tabs" style={{ flexWrap: 'wrap' }}>
+              {ENERGY_DIAG_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`filter-tab ${subTab === t.id ? 'active' : ''}`}
+                  onClick={() => setSubTab(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {subTab === 'anomaly' && (
         <>
           <section className="threshold-bar">

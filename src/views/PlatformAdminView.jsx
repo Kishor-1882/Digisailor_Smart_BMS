@@ -26,7 +26,61 @@ import {
   NEXREV_ANNOUNCEMENTS,
 } from '../data/bmsData';
 
-export default function PlatformAdminView({ activeSubPage = 'customers' }) {
+export default function PlatformAdminView({ activeSubPage: rawSubPage = 'org-access', onChangeSubPage }) {
+  const HUB_DEFAULTS = {
+    'org-access': 'customers',
+    'hardware-hub': 'device-manager',
+    'billing-hub': 'payment-methods',
+    'support-hub': 'work-orders',
+  };
+  const HUB_GROUPS = [
+    {
+      id: 'org-access',
+      title: 'Org & Access',
+      tabs: [
+        { id: 'customers', label: 'Customers' },
+        { id: 'organizations', label: 'Organizations' },
+        { id: 'personas', label: 'Personas' },
+        { id: 'industries', label: 'Industries' },
+        { id: 'account-info', label: 'Account Info' },
+      ],
+    },
+    {
+      id: 'hardware-hub',
+      title: 'Hardware & Firmware',
+      tabs: [
+        { id: 'device-manager', label: 'Device Manager' },
+        { id: 'device-audit', label: 'Device Audit' },
+        { id: 'card-types', label: 'Card Types' },
+        { id: 'device-types', label: 'Device Types' },
+        { id: 'sensor-types', label: 'Sensor Types' },
+        { id: 'fota', label: 'FOTA' },
+        { id: 'rma', label: 'RMA' },
+      ],
+    },
+    {
+      id: 'billing-hub',
+      title: 'Billing & Commerce',
+      tabs: [
+        { id: 'payment-methods', label: 'Payment Methods' },
+        { id: 'subscriptions', label: 'Subscriptions' },
+        { id: 'cart', label: 'Cart' },
+        { id: 'orders', label: 'Orders' },
+        { id: 'sku-items', label: 'SKU Items' },
+      ],
+    },
+    {
+      id: 'support-hub',
+      title: 'Service & Support',
+      tabs: [
+        { id: 'work-orders', label: 'Work Orders' },
+        { id: 'support', label: 'Support & Tickets' },
+        { id: 'announcements', label: 'Announcements' },
+      ],
+    },
+  ];
+  const activeSubPage = HUB_DEFAULTS[rawSubPage] || rawSubPage;
+  const activeHub = HUB_GROUPS.find((h) => h.id === rawSubPage || h.tabs.some((t) => t.id === activeSubPage));
   const [search, setSearch] = useState('');
   const [rmaSubTab, setRmaSubTab] = useState('rma');
   const [rmaColFilter, setRmaColFilter] = useState({
@@ -497,6 +551,26 @@ export default function PlatformAdminView({ activeSubPage = 'customers' }) {
             />
           </div>
         </div>
+
+        {activeHub && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingBottom: 14, marginBottom: 16, borderBottom: '1px solid var(--border)' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+              {activeHub.title}
+            </div>
+            <div className="filter-tabs" style={{ flexWrap: 'wrap' }}>
+              {activeHub.tabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`filter-tab ${activeSubPage === t.id ? 'active' : ''}`}
+                  onClick={() => onChangeSubPage?.(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {activeSubPage === 'customers' && selectedCustomer && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

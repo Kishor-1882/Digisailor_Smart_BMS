@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "trichy-corporation-apps"
+  },
+  "targets": {
+    "trichy-corporation-apps": {
+      "hosting": {
+        "smart-bms": [
+          "digisailor-smart-bms"
+        ]
+      }
+    }
+  }
+}
